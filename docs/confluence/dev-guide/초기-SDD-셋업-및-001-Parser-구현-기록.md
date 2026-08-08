@@ -451,3 +451,44 @@ uwb-console-kotlin/                    (https://github.com/mcandle-dev/uwb-conso
 **상태**: 001 구현 완료(`[maker-ready]`) — checker 판정은 새 노트북 세션에 위임됨(§14).
 002~005는 spec 초안만 존재, 구현 미착수. GitHub push 및 다른 기기 clone 검증 완료.
 Confluence(`atlassian-mcandle`) 인증 완료, 이 문서 게시로 마무리.
+
+## 18. 전체 진행 현황 정리 (Phase 1~4 = specs 002~005)
+
+사용자가 "전체 phase1~4까지 진행하는 것을 정리해달라"고 요청했다. constitution.md의
+"Phase 1: Controller 포팅 + USB 연결"이 프로젝트 전체 범위이고 그 안에서
+`acceptance-map.md`가 검수기준 8항목을 001~005 feature로 쪼개놓은 구조이므로, 남은
+**4개 feature(002~005)를 Phase 1~4로** 매핑해 정리했다.
+
+### 운영 규칙 (전 phase 공통, 재확인)
+- maker 세션: tasks.md를 위에서부터 구현 → 완료해도 `[maker-ready]`까지만
+- checker 세션: 코드를 작성하지 않은 fresh 세션에서만 판정
+- 스펙에 없는 건 구현 안 함, 코드와 spec이 어긋나면 spec을 날짜 병기로 먼저 고침
+
+### ⚠ 확인된 블로커
+001의 checker 판정이 아직 반영되지 않았다. §14에서 새 노트북 세션에 checker 역할을 위임했으나,
+GitHub 최신 상태를 pull해 확인한 결과 `specs/001-parser-models/tasks.md`가 여전히 전 항목
+`[maker-ready]`이고 `[pass]` 갱신이 push되지 않았다 — 002 착수의 명시적 선행 조건
+(002 tasks.md: "선행 조건: 001 checker `[pass]` 완료")이 아직 충족되지 않은 상태.
+
+### Phase별 요약
+
+| Phase | Feature | 핵심 내용 | 상태 | 태스크 | 선행 조건 |
+|---|---|---|---|---|---|
+| (완료) | 001-parser-models | 파서/모델 (32케이스 TDD) | 구현 완료, checker 대기 | 9/9 maker-ready | — |
+| 1 | 002-device-layer | `RadarDevice` 인터페이스 + `SimulatorDevice`(완전구현) + `UsbSerialDevice` | spec 초안, 미착수 | 12개 전부 `[ ]` | 001 checker `[pass]` |
+| 2 | 003-ui-radar-canvas | RadarCanvas·측정패널·로그패널·세션타임라인 | spec 초안, 미착수 | 16개 전부 `[ ]` | 002 checker `[pass]` |
+| 3 | 004-ble-oob | `BleOobChannel` central 역할, 바이트 계약 | spec 초안, 미착수 | 13개 전부 `[ ]` | 002 checker `[pass]` |
+| 4 | 005-usb-stability | 실물 하드닝 + 최종 검수기준 8항목 확인 | spec 초안, 미착수 | 9개 대부분 `[needs-device]` | 002·003 checker `[pass]` |
+
+**의존 관계**: 002가 003·004 공통 전제. 003·004는 서로 독립이라 병렬 가능. 005는 002·003
+완료 후 실물 하드닝 단계.
+
+### 다음 액션
+1. 001 checker 판정부터 마무리 (fresh 세션 필요)
+2. `[pass]` 확인되면 002(Device 계층) spec 승인 → 구현 착수
+3. 002 완료 후 003·004 병렬 진행, 마지막 005로 마무리
+
+### 이후 운영 방침 (2026-08-08 확정)
+이 시점부터 **실제 빌드·구현 작업은 새 노트북 세션에서 진행**하고, 이 세션(원래 PC)은
+**Confluence 문서 갱신 전담**으로 역할을 분리했다. 이 문서의 이후 갱신은 새 노트북 쪽
+진행 상황을 반영하는 방식으로 이어진다.
