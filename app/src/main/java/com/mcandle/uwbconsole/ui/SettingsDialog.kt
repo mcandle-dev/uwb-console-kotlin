@@ -1,0 +1,155 @@
+package com.mcandle.uwbconsole.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.mcandle.uwbconsole.AppSettings
+import com.mcandle.uwbconsole.ui.theme.AccentRadar
+import com.mcandle.uwbconsole.ui.theme.AccentWarn
+import com.mcandle.uwbconsole.ui.theme.BgPrimary
+import com.mcandle.uwbconsole.ui.theme.BgSurface
+import com.mcandle.uwbconsole.ui.theme.TextDim
+import com.mcandle.uwbconsole.ui.theme.TextPrimary
+
+// 설정 화면 — UWB(레이더)와 BLE(OOB)의 시뮬/실물을 따로 고른다 (AppSettings 참고).
+// 저장을 누른 시점에만 적용되고, 적용 시 연결은 해제 후 새 조합으로 다시 만들어진다.
+
+/** 시뮬/실물 설정 다이얼로그. [onSave] 는 사용자가 저장을 눌렀을 때만 호출된다. */
+@Composable
+fun SettingsDialog(
+    current: AppSettings,
+    onSave: (AppSettings) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var simUwb by remember(current) { mutableStateOf(current.simulateUwb) }
+    var simBle by remember(current) { mutableStateOf(current.simulateBle) }
+    val edited = AppSettings(simulateUwb = simUwb, simulateBle = simBle)
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(BgSurface)
+                .padding(20.dp),
+        ) {
+            Text("설정", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+            Text(
+                "시뮬레이터와 실물 장비를 계층별로 선택합니다.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextDim,
+                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
+            )
+
+            SettingToggle(
+                title = "UWB (레이더)",
+                simDesc = "SimulatorDevice — DWM3001CDK 없이 측정 생성",
+                realDesc = "USB-OTG 시리얼로 DWM3001CDK 연결",
+                simulate = simUwb,
+                onChange = { simUwb = it },
+            )
+            SettingToggle(
+                title = "BLE (OOB)",
+                simDesc = "SimulatorBleOobChannel — 폰 없이 OOB 흐름 재현",
+                realDesc = "실물 폰(Controlee)과 GATT 연결해 OOB_INFO 수신",
+                simulate = simBle,
+                onChange = { simBle = it },
+            )
+
+            ModeSummary(edited)
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) { Text("취소", color = TextDim) }
+                TextButton(
+                    onClick = {
+                        onSave(edited)
+                        onDismiss()
+                    },
+                ) { Text("저장", color = AccentRadar) }
+            }
+        }
+    }
+}
+
+/** 계층 1개의 SIM/실물 토글 — 켜짐 = 시뮬레이터. */
+@Composable
+private fun SettingToggle(
+    title: String,
+    simDesc: String,
+    realDesc: String,
+    simulate: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+                Text(
+                    if (simulate) "  SIM" else "  실물",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (simulate) AccentWarn else AccentRadar,
+                )
+            }
+            Text(
+                if (simulate) simDesc else realDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = TextDim,
+            )
+        }
+        Switch(
+            checked = simulate,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = BgPrimary,
+                checkedTrackColor = AccentWarn,
+                uncheckedThumbColor = TextDim,
+            ),
+        )
+    }
+}
+
+/** 조합 요약 — 전체 시뮬 / 혼합 / 전체 실물. */
+@Composable
+private fun ModeSummary(settings: AppSettings) {
+    val (text, color) = when {
+        settings.isFullSimulation -> "전체 시뮬레이션 — 장비 없이 동작 확인" to AccentWarn
+        settings.simulateUwb -> "혼합 — UWB 는 시뮬, OOB 는 실물 폰과 통신" to AccentWarn
+        settings.simulateBle -> "혼합 — UWB 는 실물 보드, OOB 는 시뮬" to AccentWarn
+        else -> "전체 실물 — USB 보드 + 실물 폰" to AccentRadar
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(BgPrimary)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    )
+}

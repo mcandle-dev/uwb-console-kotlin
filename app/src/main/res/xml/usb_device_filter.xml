@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DWM3001CDK 가 노출하는 USB CDC 벤더 — SEGGER J-Link OB VCOM(0x1366), Nordic nRF USB(0x1915) -->
+<resources>
+    <usb-device vendor-id="4966" />
+    <usb-device vendor-id="6421" />
+</resources>

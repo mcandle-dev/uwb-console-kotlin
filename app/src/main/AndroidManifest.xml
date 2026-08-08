@@ -5,6 +5,12 @@
         android:name="android.hardware.usb.host"
         android:required="true" />
 
+    <!-- BLE OOB (004) — minSdk 31 이므로 신형 런타임 권한만 필요 -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <application
         android:allowBackup="false"
         android:label="UWB Console"
@@ -22,6 +28,13 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 보드 연결 시 앱 제안 + 영구 권한 부여 경로 (UsbPermission 다이얼로그의 보완) -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_device_filter" />
         </activity>
     </application>
 

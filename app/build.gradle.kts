@@ -34,6 +34,21 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    // P6: 시뮬레이터↔실물 전환은 빌드 플레이버로 (소스 수정 금지)
+    flavorDimensions += "device"
+    productFlavors {
+        create("sim") {
+            dimension = "device"
+            isDefault = true // 하네스 규칙: 시뮬레이터 우선 — Studio 기본 변형을 sim 으로
+            buildConfigField("boolean", "USE_SIMULATOR", "true")
+        }
+        create("hw") {
+            dimension = "device"
+            buildConfigField("boolean", "USE_SIMULATOR", "false")
+        }
     }
     testOptions {
         unitTests.all { it.useJUnitPlatform() }
@@ -53,7 +68,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.usb.serial.android)
     testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.junit)
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotest.assertions.core)
