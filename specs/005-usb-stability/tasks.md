@@ -3,7 +3,10 @@
 > 진행 표기: `[ ]` 미착수 / `[maker-ready]` 구현·테스트 완료(판정 대기) /
 > `[pass]` · `[fail: 사유]` checker 판정 / `[needs-device]` 실기기 확인 필요
 >
-> 상태: **초안 (승인 대기)**. 선행 조건: 002·003 checker `[pass]`. 이 feature 대부분은
+> 상태: **승인됨 (2026-08-08)** — maker 구현 진행.
+> 선행 조건 (2026-08-08 완화): 002·003 `[maker-ready]` — 사람 승인으로 002~005 연속 구현,
+> checker 판정은 별도 fresh 세션에서 일괄 수행 (003/004 tasks.md 와 동일 결정).
+> 이 feature 대부분은
 > 실제 DWM3001CDK 보드 + USB-OTG 케이블이 있어야 최종 확인 가능 — 사람에게 넘길
 > `[needs-device]` 비중이 Phase 1 중 가장 높다.
 
