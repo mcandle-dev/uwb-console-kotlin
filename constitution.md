@@ -53,6 +53,18 @@ Parser (순수 Kotlin 함수)
 
 - **P10.** UART 계약은 원본과 동일: `DIST:<cm>,ANGLE:<deg>` 라인 기반.
   계약 변경은 spec 수정 + 양쪽(펌웨어 문서) 합의 없이는 금지.
+  - **P10-a (2026-08-08 개정, spec 007).** 위 텍스트 라인 계약은 **유일한 계약이 아니다.**
+    DWM3001CDK 의 DW3_QM33 SDK 펌웨어는 텍스트를 출력하지 않고 **UCI 바이너리**로만 통신한다
+    (원본이 실측 성공한 경로 = `main.py: USE_UCI = True` → `UciSerialDevice`).
+    따라서 데이터 계약은 두 갈래를 모두 인정한다:
+    1. **텍스트 라인** — `DIST:<cm>,ANGLE:<deg>` (시뮬레이터, 텍스트 CLI 펌웨어)
+    2. **UCI 바이너리** — `SESSION_INFO_NTF(RANGE_DATA)` 디코딩 결과
+  - **P10-b.** 두 갈래 모두 최종 산출물은 **동일한 `Measurement` 모델**이다.
+    UI·ViewModel 은 어느 갈래에서 왔는지 알지 못한다 (P1/P4 유지).
+    UCI 경로도 로그에는 `DIST:<cm>` 표기를 남겨 로그 콘솔 분류를 승계한다(원본 동일).
+  - **P10-c.** UCI 세션 파라미터(`uci_params.py` 대응)는 **폰(`_reference_controlee/`)과
+    바이트 단위로 일치**해야 한다. 값 하나만 달라도 오류 없이 "세션은 붙는데 측정 0건" 인
+    무증상 실패가 난다 — 임의 변경 금지, 단일 파일에서만 정의한다 (P11 과 같은 원칙).
 - **P11.** BLE OOB 프로토콜은 `_reference_controlee/` 의 Controlee 구현과
   바이트 단위로 호환되어야 한다. Controlee 를 진실의 원천으로 삼는다.
 

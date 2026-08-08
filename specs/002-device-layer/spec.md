@@ -11,7 +11,25 @@
   랜덤워크 상수), `QorvoSerialDevice`(readline 루프 패턴)
 - `_reference/README.md` §5(3계층 아키텍처·동시성 모델), §7(새 `RadarDevice` 구현 체크리스트)
 
-### 비범위로 확정: `UciSerialDevice`
+### ⚠ 2026-08-08 철회 — 아래 "비범위 확정" 은 무효
+
+**전제가 틀렸다.** 아래 절은 "보드 펌웨어가 이미 사람이 읽을 수 있는 라인을 출력한다" 는
+가정 위에 서 있었으나, 실기기 확인 결과 DWM3001CDK(DW3_QM33 SDK 펌웨어)는
+**텍스트를 전혀 출력하지 않고 UCI 바이너리로만 통신**한다. 증상은 다음과 같았다:
+
+- BLE OOB 는 `OOB_DONE` 까지 정상 도달, USB 연결도 정상
+- 그러나 수신율 0 Hz — `DIST:`/`ANGLE:` 라인이 애초에 오지 않는다
+- `START\n` 텍스트 명령은 이 펌웨어에 존재하지 않아 무의미하다
+
+원본이 실측 성공한 경로는 `_reference/main.py:44` 의 `USE_UCI = True`,
+즉 `UciSerialDevice`(UCI 호스트) 였다. 따라서 `UciSerialDevice` 이관은
+**비범위가 아니라 필수**이며, `specs/007-uci-device/` 에서 다룬다
+(constitution P10-a/P10-b/P10-c 개정 동반).
+
+002 의 나머지 내용(`RadarDevice` 인터페이스, `SimulatorDevice`, 라인 조립/라우팅)은
+그대로 유효하다 — 007 은 같은 인터페이스 뒤에 구현체를 하나 더 놓는 작업이다 (P4).
+
+### ~~비범위로 확정: `UciSerialDevice`~~ (위 철회 참고)
 원본에는 raw UCI 프로토콜을 직접 구동하는 `UciSerialDevice`(session_init/set_app_config/
 ranging_start 등)도 있으나, **이 프로젝트의 데이터 계약은 constitution P10에 의해
 `DIST:<cm>,ANGLE:<deg>` 라인 기반으로 고정**되어 있고 CLAUDE.md 기술스택도

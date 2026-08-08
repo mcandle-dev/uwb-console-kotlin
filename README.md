@@ -251,6 +251,7 @@ Spec-Driven Development — **코드보다 문서가 먼저**다. feature 디렉
 | [`specs/`](specs) | 개발자 | feature 001~006 의 spec / plan / tasks |
 | [`specs/acceptance-map.md`](specs/acceptance-map.md) | checker | 원본 검수기준 ↔ feature 매핑 (최종 판정표) |
 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | 전체 | 날짜별 변경 이력 |
+| [`docs/TODO.md`](docs/TODO.md) | 다음 작업자 | **007 인수인계** — 현재 상태·작업 순서·함정·실기기 절차 |
 | [`docs/user_guide/`](docs/user_guide) | **앱 사용자** | 사용 매뉴얼·화면 설명·문제 해결 |
 | [`CLAUDE.md`](CLAUDE.md) · [`AGENTS.md`](AGENTS.md) | 코딩 에이전트 | 세션 규칙 (문서 3종, 푸시 전 체크리스트 등) |
 | `_reference/` · `_reference_controlee/` | 전체 | **읽기 전용 진실원천** (submodule) — 수정 금지 |
@@ -278,6 +279,12 @@ Spec-Driven Development — **코드보다 문서가 먼저**다. feature 디렉
 | 004 | BLE OOB | 구현 완료, **Controlee 폰 상대 실기기 확인 잔여** |
 | 005 | USB 안정화 | 구현 완료, 실기기 확인 잔여 |
 | 006 | 런타임 설정 (시뮬/실물 4조합) | 구현 완료, 테스트 3건·실기기 확인 잔여 |
+| 007 | UCI Device (unicast 실측 경로) | **문서만 작성 — 구현 착수 전** |
+
+> **실기기 상태 주의.** DWM3001CDK 의 DW3_QM33 SDK 펌웨어는 텍스트가 아니라 **UCI 바이너리**로
+> 통신한다. 현재 구현된 텍스트 라인 경로(`UsbSerialDevice`)로는 실측 ranging 이 시작되지 않는다
+> (BLE OOB 는 `OOB_DONE` 까지 정상, 수신율 0). 실측은 007(`UciSerialDevice`) 이관이 끝나야 가능하다.
+> 시뮬레이터 모드는 지금도 전 흐름이 동작한다.
 
 Phase 2(Beacon/Advertise)·Phase 3(제조사 SDK JNI)는 인터페이스 뒤 구현체 교체로만 진행한다 —
 선구현하지 않는다.

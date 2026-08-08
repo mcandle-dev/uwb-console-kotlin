@@ -13,6 +13,26 @@
 
 ---
 
+## 2026-08-08 (2)
+
+### 문서 — UCI 경로 확인에 따른 전제 수정 (구현 착수 전)
+- **실기기 확인에서 002 의 전제가 틀렸음이 드러남.** DWM3001CDK(DW3_QM33 SDK)는
+  `DIST:`/`ANGLE:` 텍스트를 출력하지 않고 **UCI 바이너리로만 통신**한다.
+  증상: BLE OOB 는 `OOB_DONE` 정상 도달·USB 연결 정상이나 수신율 0 Hz, `START` 무반응.
+  원본이 실측 성공한 경로는 `_reference/main.py:44` 의 `USE_UCI = True`(`UciSerialDevice`)
+- `constitution.md` P10 개정 (P10-a/b/c) — 데이터 계약을 텍스트 라인 / UCI 바이너리
+  **두 갈래**로 인정. 둘 다 산출물은 동일한 `Measurement`. UCI 파라미터는 폰과 바이트 일치 필수
+- `specs/002-device-layer/spec.md` — "UciSerialDevice 비범위 확정" **철회** + 사유 기록
+- `specs/007-uci-device/{spec,plan,tasks}.md` 신설 — **unicast 한정** UCI 호스트 이관 계획.
+  파라미터 계약표, 이관 제외 목록(6,764줄 중 필요한 부분만), 6단계 태스크, 파라미터 대조표 틀
+- `specs/acceptance-map.md` — 10번 항목(UCI 세션 수립 → 실측 ranging) 추가
+- `docs/TODO.md` 신설 — 007 인수인계 문서. 현재 상태·읽을 순서·Phase 별 할 일·함정 6가지·
+  실기기 확인 절차·기록 방법. 다른 작업자가 이 문서만 읽고 이어받을 수 있도록 작성
+
+> 구현은 아직 착수하지 않았다. 문서 확인 후 Phase 1(파라미터·순수 함수)부터 시작한다.
+
+---
+
 ## 2026-08-08
 
 ### 추가
