@@ -1,21 +1,21 @@
 ---
 title: uwb-console-kotlin 초기 SDD 셋업 및 001(Parser & Models) 구현 기록
 audience: dev
-status: draft
-confluence_page_id: ""
-confluence_space: ""
+status: published
+confluence_page_id: "261423117"
+confluence_space: "262146"
 confluence_parent_id: "261292033"
-published_at: ""
-source_specs: [CLAUDE.md, constitution.md, design.md, specs/001-parser-models/spec.md, specs/001-parser-models/tasks.md, specs/acceptance-map.md, KICKOFF_PROMPT.md]
+published_at: "2026-08-08"
+source_specs: [CLAUDE.md, constitution.md, design.md, specs/001-parser-models/spec.md, specs/001-parser-models/tasks.md, specs/002-device-layer/spec.md, specs/003-ui-radar-canvas/spec.md, specs/004-ble-oob/spec.md, specs/005-usb-stability/spec.md, specs/acceptance-map.md, KICKOFF_PROMPT.md]
 ---
 
 # uwb-console-kotlin 초기 SDD 셋업 및 001(Parser & Models) 구현 기록
 
-> 이 문서는 **하나의 Claude Code 세션**에서 프로젝트 초기 셋업부터 첫 feature(001) 구현 완료까지
-> 실제로 주고받은 프롬프트와 작업 순서를 그대로 기록한 것이다. 목적은 "왜 이런 구조가 됐는가"를
-> 나중에 재구성할 수 있도록 하는 것과, **유사한 신규 프로젝트를 같은 방식으로 세팅할 때 재사용**하기
-> 위함이다. 스펙 문서 자체(specs/001-parser-models/spec.md 등)의 내용을 복사하지 않고,
-> "무엇을 왜 그렇게 했는가"의 흐름만 담는다.
+> 이 문서는 프로젝트 초기 셋업부터 첫 feature(001) 구현 완료, GitHub 저장소 준비(서브모듈
+> 전환)와 002~005 spec 초안 작성, 다른 노트북으로의 작업 이관까지 — 실제로 주고받은 프롬프트와
+> 작업 순서를 그대로 기록한 것이다. 목적은 "왜 이런 구조가 됐는가"를 나중에 재구성할 수 있도록
+> 하는 것과, **유사한 신규 프로젝트를 같은 방식으로 세팅할 때 재사용**하기 위함이다. 스펙 문서
+> 자체(specs/NNN-*/spec.md 등)의 내용을 복사하지 않고, "무엇을 왜 그렇게 했는가"의 흐름만 담는다.
 
 ## 0. 배경
 
@@ -301,9 +301,87 @@ claude mcp add --transport http atlassian-mcandle https://mcp.atlassian.com/v1/m
 
 이 문서 작성 시점 기준으로 **`atlassian-mcandle`은 아직 인증 전**이며, 세션 재시작 후
 `/mcp` → `atlassian-mcandle` 선택 → 브라우저에서 `mcandle.atlassian.net` 워크스페이스로
-로그인하는 절차가 남아 있다.
+로그인하는 절차가 남아 있다. (인증 완료 경위는 §15 참고.)
 
-## 12. 부록 — 세션 중 사용한 주요 명령어
+## 12. GitHub 저장소 준비 (다른 기기에서 이어받기)
+
+사용자가 "다른 기기에서 작업을 계속하려 하니 GitHub에 올려달라"고 요청했다.
+
+**발견한 문제**: `_reference/`, `_reference_controlee/`가 각자 자체 `.git`을 가진 저장소
+복사본이었다. 이 상태로 커밋하면 git이 "embedded git repository"로 취급해, 다른 기기에서
+clone 시 두 폴더가 빈 껍데기로만 나온다 — spec들이 이 경로를 계속 참조하므로 문제.
+
+**1차 시도(차단됨)**: 두 폴더의 `.git`을 삭제해 일반 파일로 평탄화하려 했으나, 시스템 자동
+승인 분류기가 "사용자 승인 없이 읽기전용 참조 원본을 삭제하고 검증되지 않은 외부 저장소로
+재연결하려 한다"는 이유로 차단했다. (실제로는 두 폴더 내부의 `git remote -v`에서 이미
+존재하던 실제 GitHub 원본 — `mcandle-dev/radar_test_console`, `mcandle-dev/uwb_controlee_app`
+— 을 읽은 것이었지만, 시스템은 이를 확인할 수 없어 보수적으로 차단.)
+
+**해결(사용자 승인 후)**: `.git` 삭제 대신 **git submodule로 전환** — 커밋 이력을 버리지 않고
+동일 커밋(`_reference`=`01b4c7d`, `_reference_controlee`=`e36272f`)을 정확히 참조하도록 재구성:
+```bash
+rm -rf _reference _reference_controlee
+git submodule add https://github.com/mcandle-dev/radar_test_console.git _reference
+git submodule add https://github.com/mcandle-dev/uwb_controlee_app.git _reference_controlee
+cd _reference && git checkout codex/fix/oob-scan-timing   # 원래 브랜치로 고정
+```
+
+이어서 `git init`, 커밋 작성자 정보 설정(기존 두 저장소 커밋 이력에서 쓰던
+`changhyun chun <mcandle.dev@gmail.com>`으로 통일), `https://github.com/mcandle-dev/uwb-console-kotlin`
+(사용자가 미리 만들어 둔 빈 저장소)에 push까지 진행했다.
+
+**검증**: 임시 폴더에 `git clone --recurse-submodules`로 실제 clone해보고, 서브모듈이
+올바른 커밋으로 채워지는지, `gradlew test`까지 성공하는지 전 과정을 시뮬레이션해 확인한 뒤
+임시 폴더는 삭제했다.
+
+## 13. specs 002~005 초안 작성
+
+사용자가 "specs에 전체 내용이 다 작성되어 있지 않은 것 같다"고 지적했다. 확인해보니
+`specs/acceptance-map.md`(사용자가 미리 준비해 둔 파일)는 원본 검수기준 8항목을 **001~005**
+5개 feature에 매핑해두고 있었는데, 001만 만들고 나머지(002 Device, 003 UI, 004 BLE OOB,
+005 실물 안정성)는 spec 자체가 없는 상태였다.
+
+`_reference/radar_device.py`, `ble_oob.py`, `oob_parser.py`, `oob_params.py` 등 원본을
+다시 정독해 002~005의 `spec.md`/`tasks.md`를 도출했다. 이 과정에서 두 가지를 확정/발견:
+
+- **`UciSerialDevice`(raw UCI 프로토콜 직접 구동) 비범위 확정** — constitution P10이 데이터
+  계약을 `DIST:/ANGLE:` 라인 기반으로 고정하므로, 원본의 세 Device 구현 중 `QorvoSerialDevice`
+  (라인 기반)만 포팅 대상이고 `UciSerialDevice`는 대상이 아님을 002 spec에 명시.
+- **⚠ design.md와 원본의 실제 불일치 발견** — 원본 앱엔 "세션 타임라인 바"(SLEEP→BLE_ADV→
+  BLE_CONN→OOB_DONE→RANGING 단계별 색상 표시, "어느 단계에서 멈췄는지" 진단하는 핵심 가치로
+  문서화됨)가 있는데, `design.md`(사용자가 미리 준비한 파일) 레이아웃에는 이 컴포넌트가
+  누락되어 있었다. 임의로 하나를 택하지 않고 `AskUserQuestion`으로 확인 →
+  **사용자가 "추가" 선택** → `design.md`에 §3.1(세션 타임라인, `accent.info` 토큰 신설 포함)을
+  **2026-08-08 날짜 병기로 개정**한 뒤 003 spec/tasks에 반영했다.
+
+작성 완료 후 `git add`·commit·push까지 진행 (`specs 002~005 초안 작성` 커밋).
+
+## 14. 새 노트북으로 작업 이관
+
+사용자가 다른 노트북에서 `git clone`(서브모듈 포함) 후 Claude Code를 실행했다. 이 대화
+세션은 여전히 원래 PC에 묶여 있어 새 노트북에는 직접 개입할 수 없었으므로, **새 세션에
+붙여넣을 프롬프트를 텍스트로 제공**하는 방식으로 안내했다:
+
+1. 새 노트북에서 `gradlew test`가 처음에 실패 → 원래 PC와 동일하게 JAVA_HOME/`local.properties`
+   문제일 가능성이 높다고 안내, 새 노트북의 Claude Code 세션이 스스로 진단·수정하도록
+   위임(원격으로 직접 고칠 수 없으므로 "그 세션에게 시켜라" 방식) → 성공.
+2. 001의 checker 판정은 **새 노트북 세션이 이상적** — "코드를 작성하지 않은 fresh 세션"이라는
+   constitution P13 조건과 정확히 일치하기 때문. `KICKOFF_PROMPT.md` §3 checker 프롬프트에
+   "빌드 먼저 고치기" 단계를 앞에 붙여 전달.
+3. 이후 "새 노트북에서 계속 작업하겠다"는 요청에, CLAUDE.md 순서대로 읽고 현재 상태
+   (001 완료·checker 대기, 002~005 초안·승인 대기)를 스스로 파악해 이어갈 수 있는
+   **인계용 프롬프트**를 별도로 제공. Confluence(`atlassian-mcandle`)는 원래 PC에만 저장된
+   로컬 스코프 설정이라 새 노트북엔 없다는 점, 작업 후 반드시 `git push`로 동기화해야 한다는
+   점을 함께 안내했다.
+
+## 15. Confluence 인증 완료 + 이 문서 게시
+
+이 문서를 "confluence에 업데이트해달라"는 요청을 받아, 원래 PC 세션에서
+`mcp__atlassian-mcandle__authenticate`로 OAuth 인증 URL을 발급 → 사용자가 브라우저에서
+mcandle.atlassian.net으로 승인 완료. 이후 이 문서 자체를 최신 상태(§12~14)로 갱신한 뒤
+`createConfluencePage`로 게시했다 (부모: 사용자가 지정한 폴더, ID `261292033`).
+
+## 16. 부록 — 세션 중 사용한 주요 명령어
 
 ```bash
 # 1) saferyn_portal 구조 확인
@@ -329,36 +407,47 @@ JAVA_HOME="/c/Program Files/Android/Android Studio/jbr" ./gradlew test --console
 # 6) Confluence 프로젝트 스코프 MCP 서버 추가
 claude mcp add --transport http atlassian-mcandle https://mcp.atlassian.com/v1/mcp --scope local
 claude mcp list   # 인증 상태 확인
+
+# 7) submodule 전환 + GitHub push
+rm -rf _reference _reference_controlee
+git submodule add https://github.com/mcandle-dev/radar_test_console.git _reference
+git submodule add https://github.com/mcandle-dev/uwb_controlee_app.git _reference_controlee
+git remote add origin https://github.com/mcandle-dev/uwb-console-kotlin.git
+git push -u origin main
+
+# 8) clone 검증 (다른 기기 시뮬레이션)
+git clone --recurse-submodules https://github.com/mcandle-dev/uwb-console-kotlin.git <임시폴더>
 ```
 
-## 13. 최종 산출물 스냅샷 (이 세션 종료 시점)
+## 17. 최종 산출물 스냅샷 (이 문서 게시 시점)
 
 ```
-uwb-console-kotlin/
+uwb-console-kotlin/                    (https://github.com/mcandle-dev/uwb-console-kotlin)
 ├── CLAUDE.md / constitution.md / design.md / KICKOFF_PROMPT.md
-├── .gitignore / local.properties
+├── .gitignore / .gitmodules / local.properties(gitignore 대상)
 ├── settings.gradle.kts / build.gradle.kts / gradle.properties
 ├── gradle/libs.versions.toml
 ├── app/
 │   ├── build.gradle.kts / proguard-rules.pro
 │   └── src/
-│       ├── main/
-│       │   ├── AndroidManifest.xml
-│       │   ├── java/com/mcandle/uwbconsole/
-│       │   │   ├── MainActivity.kt
-│       │   │   ├── ui/ConsoleScreen.kt
-│       │   │   └── parser/{Models.kt, Parser.kt}   ← 001 구현
-│       │   └── res/values/{strings.xml, themes.xml}
+│       ├── main/java/com/mcandle/uwbconsole/
+│       │   ├── MainActivity.kt / ui/ConsoleScreen.kt
+│       │   └── parser/{Models.kt, Parser.kt}         ← 001 구현
 │       └── test/java/com/mcandle/uwbconsole/parser/
 │           ├── HarnessSmokeTest.kt
-│           └── ParserTest.kt                        ← 32케이스, 전체 green
+│           └── ParserTest.kt                          ← 32케이스, 전체 green
 ├── specs/
 │   ├── acceptance-map.md
-│   └── 001-parser-models/{spec.md, tasks.md}         ← 전 태스크 [maker-ready]
-├── docs/confluence/dev-guide/                        ← 이 문서
-├── _reference/            (원본, 읽기 전용)
-└── _reference_controlee/  (원본, 읽기 전용)
+│   ├── 001-parser-models/{spec.md, tasks.md}          ← 전 태스크 [maker-ready]
+│   ├── 002-device-layer/{spec.md, tasks.md}           ← 초안, 승인 대기
+│   ├── 003-ui-radar-canvas/{spec.md, tasks.md}        ← 초안, 승인 대기 (세션 타임라인 포함)
+│   ├── 004-ble-oob/{spec.md, tasks.md}                ← 초안, 승인 대기
+│   └── 005-usb-stability/{spec.md, tasks.md}          ← 초안, 승인 대기
+├── docs/confluence/dev-guide/                         ← 이 문서
+├── _reference/            (git submodule, 읽기 전용, mcandle-dev/radar_test_console)
+└── _reference_controlee/  (git submodule, 읽기 전용, mcandle-dev/uwb_controlee_app)
 ```
 
-**상태**: 001(Parser & Models) 구현 완료(`[maker-ready]`), checker 판정 대기.
-Confluence(`atlassian-mcandle`) 인증 대기 — 세션 재시작 후 진행 예정.
+**상태**: 001 구현 완료(`[maker-ready]`) — checker 판정은 새 노트북 세션에 위임됨(§14).
+002~005는 spec 초안만 존재, 구현 미착수. GitHub push 및 다른 기기 clone 검증 완료.
+Confluence(`atlassian-mcandle`) 인증 완료, 이 문서 게시로 마무리.
