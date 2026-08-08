@@ -1,0 +1,17 @@
+*.iml
+.gradle/
+build/
+local.properties
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# 참조 원본의 로컬 산출물 (읽기 전용 사본)
+_reference/.venv/
+_reference/.pytest_cache/
+_reference/.ruff_cache/
+_reference/__pycache__/
+_reference/logs/

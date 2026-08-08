@@ -1,0 +1,70 @@
+# Constitution — UWB Console (Kotlin/Android)
+
+이 문서는 모든 feature, 모든 세션에 적용되는 **불변 원칙**이다.
+spec/plan/tasks 는 바뀔 수 있으나 이 문서의 규칙은 위반할 수 없다.
+원본: `_reference/` (Python Flet, radar_test_console) 의 검증된 규칙을 승계한다.
+
+---
+
+## 1. 계층 구조 (위반 금지)
+
+```
+UI (Compose + ViewModel)
+   ↑ StateFlow 만 구독
+Device (RadarDevice 인터페이스 + 구현체)
+   ↑ 순수 함수 호출
+Parser (순수 Kotlin 함수)
+```
+
+- **P1.** UI 계층은 시리얼/USB/BLE 를 직접 import 하지 않는다.
+  (`usb-serial-for-android`, `android.hardware.usb`, `android.bluetooth` 는 Device 계층 전용)
+- **P2.** Device 계층 콜백/코루틴에서 UI 를 직접 조작하지 않는다.
+  데이터는 **Flow 로만** 흘리고, UI 가 collect 한다.
+- **P3.** Parser 는 순수 함수다. Android API·하드웨어·UI 에 의존하지 않으며
+  JVM 단위테스트만으로 100% 검증 가능해야 한다.
+
+## 2. 디바이스 추상화 (로드맵 제약)
+
+- **P4.** 모든 데이터 소스는 `RadarDevice` 인터페이스를 구현한다:
+  `SimulatorDevice`(Phase 1 최우선), `UsbSerialDevice`(Phase 1), 향후 확장.
+- **P5. BLE 는 반드시 `BleOobChannel` 인터페이스 뒤에 둔다.**
+  - Phase 2: Beacon/Advertise 모드 → 구현 교체
+  - Phase 3: JNI 제조사 SDK → 구현 교체
+  - 어느 경우에도 UI·UWB·Parser 코드는 **한 줄도 수정되지 않아야 한다.**
+- **P6.** 시뮬레이터 우선(하네스). 실물 보드 없이 전체 앱이 동작·검증 가능해야
+  하며, 소스가 아닌 **설정/빌드 플레이버로** 시뮬레이터↔실물을 전환한다.
+
+## 3. 동시성·수명주기
+
+- **P7.** 디바이스 I/O 는 전용 CoroutineScope 에서 수행하고,
+  종료 시 `stop flag → job cancel/join → close` 순서를 지킨다. 좀비 코루틴 금지.
+- **P8.** 깨진 UART 데이터가 들어와도 앱은 죽지 않는다.
+  Parser 는 실패를 null/Result 로 반환하고, Device 는 해당 라인을 건너뛴다.
+- **P9.** UI 갱신은 conflate 된 StateFlow 로 스로틀한다 (원본의 50ms 펌프 승계).
+
+## 4. 데이터 계약
+
+- **P10.** UART 계약은 원본과 동일: `DIST:<cm>,ANGLE:<deg>` 라인 기반.
+  계약 변경은 spec 수정 + 양쪽(펌웨어 문서) 합의 없이는 금지.
+- **P11.** BLE OOB 프로토콜은 `_reference_controlee/` 의 Controlee 구현과
+  바이트 단위로 호환되어야 한다. Controlee 를 진실의 원천으로 삼는다.
+
+## 5. 루프 엔지니어링 (maker / checker)
+
+- **P12.** 구현 세션(maker)은 작업을 절대 "done" 으로 표시하지 않는다.
+  `maker-ready` 까지만. 완료 판정은 checker 의 몫이다.
+- **P13.** checker 는 **코드를 작성하지 않은 fresh 세션**에서 실행한다.
+  판정 기준: (a) 해당 feature 의 tasks.md 수용 기준
+  (b) parser 32 테스트케이스 (c) 원본 검수기준 8항목 매핑표.
+- **P14.** checker 실패 시 사유를 tasks.md 에 기록하고 maker 에게 되돌린다.
+  maker 는 실패 사유 없이 재시도하지 않는다.
+- **P15.** 테스트가 통과하도록 테스트를 약화시키는 행위 금지.
+  테스트 수정은 spec 변경이 선행되어야 한다.
+
+## 6. 범위 규율
+
+- **P16.** Phase 1 범위는 Controller 포팅 + USB UWB 연결이다.
+  Phase 2/3 기능(Beacon, JNI SDK)을 선구현하지 않는다 — 단, P5 의
+  인터페이스 경계는 Phase 1 에 반드시 존재해야 한다.
+- **P17.** 이 앱은 bring-up 테스트 도구다. 과도한 아키텍처(DI 프레임워크,
+  멀티모듈)를 도입하지 않는다. 단일 모듈 + 패키지 분리로 충분하다.

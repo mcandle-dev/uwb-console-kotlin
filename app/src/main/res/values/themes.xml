@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 다크 고정 (design.md) — 토큰 매핑은 003 UI feature 에서 Compose 테마로 수행 -->
+    <style name="Theme.UwbConsole" parent="android:Theme.Material.NoActionBar" />
+</resources>

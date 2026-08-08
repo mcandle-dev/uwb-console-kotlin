@@ -1,0 +1,6 @@
+[submodule "_reference"]
+	path = _reference
+	url = https://github.com/mcandle-dev/radar_test_console.git
+[submodule "_reference_controlee"]
+	path = _reference_controlee
+	url = https://github.com/mcandle-dev/uwb_controlee_app.git
