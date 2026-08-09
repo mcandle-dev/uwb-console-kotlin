@@ -255,6 +255,8 @@ Spec-Driven Development — **코드보다 문서가 먼저**다. feature 디렉
 | [`design.md`](design.md) | 개발자 | UI 진실원천 — 테마 토큰, 레이아웃, 캔버스 사양 |
 | [`specs/`](specs) | 개발자 | feature 001~006 의 spec / plan / tasks |
 | [`specs/acceptance-map.md`](specs/acceptance-map.md) | checker | 원본 검수기준 ↔ feature 매핑 (최종 판정표) |
+| [`docs/dev_guide.md`](docs/dev_guide.md) | **개발자(신규 포함)** | 아키텍처·구조도·파일 설명·레이어 인터페이스·변경 시나리오별 가이드 |
+| [`docs/uwb_dev_guide.md`](docs/uwb_dev_guide.md) | **임베디드 입문자** | UWB 보드 인터페이스 개발 — 물리 계층·프레이밍·UCI·파라미터 정합·오류 대체 방안·브링업 |
 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | 전체 | 날짜별 변경 이력 |
 | [`docs/TODO.md`](docs/TODO.md) | 다음 작업자 | **007 인수인계** — 현재 상태·작업 순서·함정·실기기 절차 |
 | [`docs/user_guide/`](docs/user_guide) | **앱 사용자** | 사용 매뉴얼·화면 설명·문제 해결 |
