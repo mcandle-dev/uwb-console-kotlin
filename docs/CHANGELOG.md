@@ -13,6 +13,38 @@
 
 ---
 
+## 2026-08-09
+
+### 추가 — 007 UCI Device 구현 (Phase 1~5, unicast)
+- **`UciSerialDevice`** — DWM3001CDK 를 UCI 호스트로 직접 구동한다.
+  `SESSION_INIT → SET_APP_CONFIG → RANGE_START` / `RANGE_STOP → SESSION_DEINIT`,
+  단계별 실패는 `ERR(단계명)` 이벤트로 타임라인에 표시 (007 T401~T405)
+- `device/uci/` 신설 — `UciParams`(세션 파라미터 단일 출처 + 길이표), `UciCodes`(GID/OID/Status/State),
+  `FiraAppConfig`(TLV 인코딩), `UciPacket`(헤더·PBF 재조립), `UciClient`(명령-응답·NTF), `RangeData`(TWR 디코딩)
+- **OOB → ranging 자동 시작** — 폰 주소·SessionID 를 받으면 장치에 반영하고, 준비 조건이
+  갖춰지는 순간 **정확히 한 번** ranging 을 시작한다. SessionID 불일치면 경고 후 보류 (007 T502~T504)
+- 설정에 **보드 통신 방식**(UCI / 텍스트 CLI) 추가. 기본값 UCI (007 T505)
+- `RadarDevice.applyOobParams()` — 기본 구현 false 라 기존 구현체는 수정 없이 동작 (007 T501)
+- `openUsbSerialPort()` 공통 헬퍼 — 텍스트/UCI 두 경로가 같은 포트 열기·권한 로직을 쓴다 (007 T204)
+
+### 수정
+- **`WatchdogRadarDevice` 좀비 코루틴 (P7 위반)** — 500ms 폴링 루프가 `init` 에서 시작돼
+  **연결을 해제해도 영구히** 돌고 있었다. connect 에서 시작하고 disconnect 에서 정리하도록 수정.
+  이 루프가 가상시간 스케줄러를 끝없이 돌려 **전체 테스트 스위트를 무한 정지**시키고 있었다 (005 T101 후속)
+- `UciClientTest` 가 값을 반환하는 형태(`= runBlocking {}`)라 JUnit5 가 5건 중 2건만 실행하던 문제.
+  블록 본문으로 교정하고 모든 조건 대기에 상한을 뒀다
+
+### 문서
+- `specs/007-uci-device/tasks.md` — 태스크 상태·기록 갱신 + **파라미터 대조표(T102)** 작성
+- `specs/005-usb-stability/tasks.md` — 워치독 결함 수정 기록
+
+### 테스트
+- `gradlew testSimDebugUnitTest` **142건 green / 실패 0** (기존 87 + 신규 55:
+  UciParams 11 · UciPacket 9 · RangeData 9 · UciClient 5 · OobAutoStart 6 · AppSettings 4 등)
+- 실기기 확인(T603~T608)은 미완 — 폰·보드 필요 `[needs-device]`
+
+---
+
 ## 2026-08-08 (2)
 
 ### 문서 — UCI 경로 확인에 따른 전제 수정 (구현 착수 전)

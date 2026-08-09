@@ -27,3 +27,4 @@
 
 ## 기록
 (maker: 각 태스크 완료 시 관련 테스트 실행 결과를 여기에 한 줄씩 기록)
+- 2026-08-09 T101 후속(결함 수정): WatchdogRadarDevice 의 500ms 폴링 루프가 init 에서 시작돼 **해제 후에도 영구히** 돌고 있었다 (P7 위반). connect 에서 시작하고 disconnect 에서 cancelAndJoin 하도록 수정 — 루프 안에 이미 `!isConnected() → continue` 가 있어 동작 변화는 없다. 이 좀비 루프가 가상시간 스케줄러를 끝없이 돌려 **전체 테스트 스위트를 무한 정지**시키고 있었다. WatchdogRadarDeviceTest 4건에 해제 단계를 추가해 P7 계약을 검증한다 (007 작업 중 발견)

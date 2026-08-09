@@ -103,34 +103,9 @@ class UsbSerialDevice(
 
     // --- 내부: 전용 코루틴 (Flow emit 만 — P2) ---
 
-    /** 포트를 연다. 실패 시 예외를 삼키고 [LINK] 로그 후 null (P8 — 친화 문구 세분화는 005). */
-    private fun openPort(portName: String, baud: Int): UsbSerialPort? {
-        val device = usbManager.deviceList.values.firstOrNull { it.deviceName == portName }
-        if (device == null) {
-            _logs.tryEmit("$LINK_LOG_PREFIX 연결 실패: $portName 기기를 찾을 수 없습니다 (케이블 연결 확인)")
-            return null
-        }
-        if (!usbManager.hasPermission(device)) {
-            _logs.tryEmit("$LINK_LOG_PREFIX 연결 실패: USB 권한 없음 — 권한 허용 후 다시 연결하세요")
-            return null
-        }
-        val driver = UsbSerialProber.getDefaultProber().probeDevice(device)
-        if (driver == null) {
-            _logs.tryEmit("$LINK_LOG_PREFIX 연결 실패: $portName 에 맞는 시리얼 드라이버가 없습니다")
-            return null
-        }
-        return try {
-            val connection = usbManager.openDevice(device)
-                ?: error("openDevice 가 null 반환 (권한 또는 기기 상태)")
-            driver.ports.first().apply {
-                open(connection)
-                setParameters(baud, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
-            }
-        } catch (e: Exception) {
-            _logs.tryEmit("$LINK_LOG_PREFIX 연결 실패: ${friendlyOpenError(portName, e)}")
-            null
-        }
-    }
+    /** 포트를 연다. 실패 사유별 `[LINK]` 로그는 공통 헬퍼가 남긴다 (007 T204 로 추출). */
+    private fun openPort(portName: String, baud: Int): UsbSerialPort? =
+        openUsbSerialPort(usbManager, portName, baud) { _logs.tryEmit(it) }
 
     /** 청크 read → 라인 재조립 → 라우팅. I/O 오류(케이블 분리 등)는 루프 종료 + 로그 (P8). */
     private fun readLoop(serialPort: UsbSerialPort) {

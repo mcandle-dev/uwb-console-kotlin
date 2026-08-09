@@ -96,6 +96,8 @@ class WatchdogRadarDeviceTest {
         clock = 10_000L
         advanceTimeBy(WATCHDOG_POLL_MS * 4); runCurrent()
         dog.stale.value.shouldBeFalse()
+
+        dog.disconnect() // P7: 해제 시 폴링 루프가 정리된다 (미정리 시 가상시간 스케줄러가 무한히 돈다)
     }
 
     /** 원본 디바이스 로그는 그대로 통과한다 (데코레이터 투명성). */

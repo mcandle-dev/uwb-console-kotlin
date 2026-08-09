@@ -5,7 +5,9 @@ import com.mcandle.uwbconsole.parser.Measurement
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -50,20 +52,28 @@ class WatchdogRadarDevice(
     @Volatile
     private var lastDataAt: Long? = null
 
+    /** 폴링 루프는 연결 구간에서만 산다 (P7 — 해제 후 좀비 코루틴 금지). */
+    private var watchdogJob: Job? = null
+
     init {
         scope.launch { delegate.logs.collect { _logs.tryEmit(it) } } // 원본 로그 통과
         scope.launch { delegate.measurements.collect { lastDataAt = now() } }
-        scope.launch { watchdogLoop() }
     }
 
     override fun connect(port: String, baud: Int) {
         lastDataAt = null
         _stale.value = false
+        if (watchdogJob?.isActive != true) {
+            watchdogJob = scope.launch { watchdogLoop() }
+        }
         delegate.connect(port, baud)
     }
 
     override suspend fun disconnect() {
         delegate.disconnect()
+        // stop flag → cancel/join → close 순서 (P7). 미연결 상태에서 폴링을 계속 돌릴 이유가 없다.
+        watchdogJob?.cancelAndJoin()
+        watchdogJob = null
         lastDataAt = null
         _stale.value = false
     }
@@ -73,6 +83,10 @@ class WatchdogRadarDevice(
     override fun startRanging() = delegate.startRanging()
 
     override fun stopRanging() = delegate.stopRanging()
+
+    /** OOB 파라미터는 그대로 위임한다 — 워치독은 수신 감시만 한다 (007 T501). */
+    override fun applyOobParams(destMac: String, sessionId: Long): Boolean =
+        delegate.applyOobParams(destMac, sessionId)
 
     /** 500ms 폴링 — 연결 중 && 한 번이라도 수신한 뒤 2초 무수신이면 stale 전이 (재개 시 복귀). */
     private suspend fun watchdogLoop() {

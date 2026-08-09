@@ -5,7 +5,7 @@ plan.md 의 설계 결정(D1~D5)을 태스크로 쪼갠 것. 위에서부터 순
 ## Phase 1: 설정 모델
 - [maker-ready] T101 `AppSettings(simulateUwb, simulateBle)` + 조합 라벨 + `fromBuildConfig()` (D1/D4)
 - [maker-ready] T102 `SettingsStore` — SharedPreferences load/save, 최초 실행은 플레이버 기본값
-- [ ] T103 `AppSettingsTest` — 4조합 라벨/`isFullSimulation` JVM 테스트
+- [maker-ready] T103 `AppSettingsTest` — 4조합 라벨/`isFullSimulation` JVM 테스트
 
 ## Phase 2: 팩토리
 - [maker-ready] T201 `ble/BleChannelFactory.kt` — `createBleOobChannel(context, useSimulator)` (D2)
@@ -24,7 +24,7 @@ plan.md 의 설계 결정(D1~D5)을 태스크로 쪼갠 것. 위에서부터 순
 
 ## Phase 5: 검증
 - [maker-ready] T501 `ui/` 내 `android.hardware.usb`·`android.bluetooth`·usbserial import 0건 grep (P1)
-- [ ] T502 `gradlew testSimDebugUnitTest` 전체 green
+- [maker-ready] T502 `gradlew testSimDebugUnitTest` 전체 green
 - [needs-device] T503 설정 4조합 실기기 확인 — 전환 후 재시작 없이 [연결] 동작, 앱 재실행 시 선택 유지
 - [needs-device] T504 UWB=실물/OOB=시뮬 조합에서 보드 스트리밍 + 시뮬 OOB 타임라인 동시 동작 확인
 
@@ -37,3 +37,4 @@ plan.md 의 설계 결정(D1~D5)을 태스크로 쪼갠 것. 위에서부터 순
 - 2026-08-08 T401/T402/T403: SettingsDialog + TopBar 2단 + MainActivity 배선. 컴파일 검증만, 실기기 확인 [needs-device]
 - 2026-08-08 T501: ui/ 내 usb/bluetooth import 0건 유지 확인 (grep)
 - 2026-08-08 미완: T103/T304/T502 테스트 미작성 — 다음 maker 세션에서 선행할 것
+- 2026-08-09 T103/T502: AppSettingsTest 4건 green (4조합 라벨·전체시뮬 판정·전송방식 기본값/동등성), 전체 스위트 142건 green. T304(ViewModel 교체 테스트)는 여전히 미작성

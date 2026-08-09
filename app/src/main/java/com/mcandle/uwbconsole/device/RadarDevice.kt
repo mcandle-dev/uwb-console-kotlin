@@ -38,4 +38,16 @@ interface RadarDevice {
 
     /** ranging 정지 명령 (펌웨어 미지원 가능 — 실패해도 앱이 죽지 않게). */
     fun stopRanging()
+
+    /**
+     * BLE OOB(004)로 받은 세션 파라미터를 반영한다 — 007 T501.
+     *
+     * 세션 파라미터가 필요한 구현(UciSerialDevice)만 재정의한다. 기본은 "지원 안 함"(false)이라
+     * SimulatorDevice·UsbSerialDevice 는 수정 없이 그대로 동작한다 (P4).
+     *
+     * @param destMac 폰 UWB 주소 `"XX:XX"` (쉼표로 여러 개 = multicast, 007 범위 밖)
+     * @param sessionId OOB 로 받은 Session ID
+     * @return 반영했으면 true. 형식 오류·미지원이면 false (예외를 던지지 않는다 — P8)
+     */
+    fun applyOobParams(destMac: String, sessionId: Long): Boolean = false
 }

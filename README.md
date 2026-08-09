@@ -182,7 +182,10 @@ app/src/main/java/com/mcandle/uwbconsole/
 ├─ device/                     # UWB 데이터 소스
 │  ├─ RadarDevice.kt           #   인터페이스 (Flow 3종)
 │  ├─ SimulatorDevice.kt       #   하네스 구현 (1급 시민)
-│  ├─ UsbSerialDevice.kt       #   실물 (usb-serial-for-android)
+│  ├─ UsbSerialDevice.kt       #   실물 — 텍스트 라인 CLI 펌웨어용
+│  ├─ UciSerialDevice.kt       #   실물 — UCI 바이너리 (DW3_QM33 SDK, 실측 경로)
+│  ├─ UsbPortOpener.kt         #   포트 열기·권한 공통 헬퍼 (두 경로 공용)
+│  ├─ uci/                     #   UCI 스택 (파라미터·패킷·클라이언트·RANGE_DATA)
 │  ├─ WatchdogRadarDevice.kt   #   수신 워치독 데코레이터
 │  ├─ UsbAutoReconnector.kt    #   분리/복귀 자동 재연결
 │  ├─ UsbPermission.kt         #   런타임 권한 (suspend)
@@ -200,7 +203,8 @@ app/src/main/java/com/mcandle/uwbconsole/
 └─ ui/                         # Compose + ViewModel
    ├─ ConsoleViewModel.kt      #   50ms 펌프 · 런타임 구현체 교체(flatMapLatest)
    ├─ ConsoleScreen.kt         #   TopBar · 측정 패널 · 로그 패널
-   ├─ SettingsDialog.kt        #   시뮬/실물 설정
+   ├─ SettingsDialog.kt        #   시뮬/실물 · 보드 통신 방식 설정
+   ├─ OobAutoStart.kt          #   OOB 수신 → ranging 자동 시작 게이트
    ├─ SessionTimeline.kt / TimelineLogic.kt
    ├─ RadarCanvas.kt / RadarMath.kt
    └─ theme/                   #   다크 고정 토큰
@@ -208,7 +212,7 @@ app/src/main/java/com/mcandle/uwbconsole/
 
 ## 테스트
 
-JVM 단위테스트 (JUnit5 + kotest assertions) — 최근 전체 실행 기준 **87건 green**.
+JVM 단위테스트 (JUnit5 + kotest assertions) — 최근 전체 실행 기준 **142건 green**.
 안드로이드 의존이 없는 계층만 대상으로 한다.
 
 ```bash
@@ -220,6 +224,7 @@ JVM 단위테스트 (JUnit5 + kotest assertions) — 최근 전체 실행 기준
 | `parser/` | 원본 32 케이스 이관 — 정상/결측/오염/경계값 |
 | `device/` | LineAssembler, LineRouter, SimulatorDevice, 워치독, 로그저장, 오류문구 |
 | `ble/` | OOB 페이로드 파싱(LE·바이트 순서·전방호환), 시뮬 채널 전 흐름·실패모드·좀비 |
+| `device/uci/` | APP_CONFIG **바이트 스냅샷**, 주소 변환, 패킷 조립·PBF, RANGE_DATA 디코딩, 명령-응답·타임아웃 |
 | `ui/` | 폴라 좌표 변환 스냅샷, 타임라인 상태 판정 (순수 함수만) |
 
 실기기 확인이 필요한 항목은 `specs/*/tasks.md` 에 **`[needs-device]`** 로 표시돼 있다.
@@ -279,12 +284,11 @@ Spec-Driven Development — **코드보다 문서가 먼저**다. feature 디렉
 | 004 | BLE OOB | 구현 완료, **Controlee 폰 상대 실기기 확인 잔여** |
 | 005 | USB 안정화 | 구현 완료, 실기기 확인 잔여 |
 | 006 | 런타임 설정 (시뮬/실물 4조합) | 구현 완료, 테스트 3건·실기기 확인 잔여 |
-| 007 | UCI Device (unicast 실측 경로) | **문서만 작성 — 구현 착수 전** |
+| 007 | UCI Device (unicast 실측 경로) | 구현 완료(Phase 1~5), **실기기 확인 잔여** |
 
-> **실기기 상태 주의.** DWM3001CDK 의 DW3_QM33 SDK 펌웨어는 텍스트가 아니라 **UCI 바이너리**로
-> 통신한다. 현재 구현된 텍스트 라인 경로(`UsbSerialDevice`)로는 실측 ranging 이 시작되지 않는다
-> (BLE OOB 는 `OOB_DONE` 까지 정상, 수신율 0). 실측은 007(`UciSerialDevice`) 이관이 끝나야 가능하다.
-> 시뮬레이터 모드는 지금도 전 흐름이 동작한다.
+> **실기기 상태.** DWM3001CDK 의 DW3_QM33 SDK 펌웨어는 텍스트가 아니라 **UCI 바이너리**로 통신한다.
+> 007 에서 `UciSerialDevice`(UCI 호스트)를 구현했고 단위테스트는 통과했으나, **실기기 확인은 아직**이다
+> (보드 + Controlee 폰 필요). 설정에서 보드 통신 방식을 UCI(기본) / 텍스트 CLI 로 고를 수 있다.
 
 Phase 2(Beacon/Advertise)·Phase 3(제조사 SDK JNI)는 인터페이스 뒤 구현체 교체로만 진행한다 —
 선구현하지 않는다.

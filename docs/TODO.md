@@ -1,5 +1,9 @@
 # TODO — 007 UCI Device (인수인계 문서)
 
+> **2026-08-09 갱신: Phase 1~5 구현 완료, 단위테스트 142건 green.
+> 남은 것은 Phase 6 실기기 검증(T603~T608)과 T406(세션 시퀀스 테스트)뿐이다.**
+> 아래 배경 설명은 그대로 유효하니, 실기기 확인 절차(6장)부터 보면 된다.
+
 작성 2026-08-08. **다음 작업자가 이 문서만 읽고 이어서 작업할 수 있도록** 정리했다.
 태스크 체크리스트 원본은 `specs/007-uci-device/tasks.md` 이고, 이 문서는 그 배경·순서·함정을 설명한다.
 
@@ -7,9 +11,9 @@
 
 ## 0. 한 줄 요약
 
-**실기기에서 ranging 이 시작되지 않는다.** 원인은 버그가 아니라 포팅 전제 오류다 —
-보드 펌웨어는 텍스트가 아니라 **UCI 바이너리**로 통신한다. `UciSerialDevice` 를 이관해야 한다.
-BLE OOB·UI·파서는 정상이며 **수정 대상이 아니다**.
+실기기에서 ranging 이 시작되지 않던 원인은 버그가 아니라 포팅 전제 오류였다 —
+보드 펌웨어는 텍스트가 아니라 **UCI 바이너리**로 통신한다.
+**`UciSerialDevice` 이관은 끝났고(단위테스트 142건 green), 남은 것은 실기기 검증이다.**
 
 ---
 
@@ -20,8 +24,9 @@ BLE OOB·UI·파서는 정상이며 **수정 대상이 아니다**.
 - 실물 USB 연결·권한 획득 (`[연결]` → 권한 다이얼로그 → 연결됨)
 - 실물 BLE OOB — 스캔 → GATT 연결 → Notify 구독 → `OOB_INFO` 수신 → **`OOB_DONE` 도달 확인됨**
 
-### 동작하지 않는 것
-- **실물 ranging** — `START` 를 보내도 반응 없음, 수신율 0 Hz, 측정 0건
+### 아직 확인되지 않은 것
+- **실물 ranging (UCI 경로)** — 구현은 끝났으나 보드+폰으로 확인한 적이 없다.
+  이전에 관측된 "수신율 0 Hz" 는 텍스트 CLI 경로로 시도했을 때의 결과다
 
 ### 왜 (실기기 확인으로 확정된 사실)
 | 관측 | 해석 |
@@ -55,7 +60,7 @@ BLE OOB·UI·파서는 정상이며 **수정 대상이 아니다**.
 
 ## 3. 작업 순서와 각 단계에서 할 일
 
-### Phase 1 — 파라미터·순수 함수 (T101~T106) ← **여기서 시작**
+### Phase 1 — 파라미터·순수 함수 (T101~T106) — ✅ 완료
 실기기 없이 전부 검증 가능하다.
 
 - `device/uci/UciParams.kt` 를 만들고 `uci_params.py` 를 **값·순서 그대로** 옮긴다
@@ -68,7 +73,7 @@ BLE OOB·UI·파서는 정상이며 **수정 대상이 아니다**.
 
 **끝나면**: `T102` 파라미터 대조표를 `tasks.md` 하단 표에 채운다. checker 가 이걸로 재검증한다.
 
-### Phase 2 — 패킷·트랜스포트 (T201~T205)
+### Phase 2 — 패킷·트랜스포트 (T201~T205) — ✅ 완료
 - 헤더 4 B: `byte0 = MT<<5 | PBF<<4 | GID`, `byte1 = OID`, `byte2 = 0`, `byte3 = payload len`
 - 수신 조립은 MT 로 길이 필드 폭을 구분한다:
   - Control(`0b001/010/011`) → `byte3` 1 B
@@ -79,12 +84,12 @@ BLE OOB·UI·파서는 정상이며 **수정 대상이 아니다**.
   기존 텍스트 경로의 동작은 바뀌면 안 된다
 - 테스트 패턴은 기존 `LineAssemblerTest` 를 그대로 참고 (청크 분할·연속·잘린 헤더)
 
-### Phase 3 — 클라이언트 (T301~T304)
+### Phase 3 — 클라이언트 (T301~T304) — ✅ 완료
 - 명령-응답은 **한 번에 하나**(원본 `_cmd_lock`) → 코루틴 `Mutex` + `CompletableDeferred` + `withTimeout`
 - NTF 디스패치는 `(Gid, Oid)` 핸들러 테이블. **미등록 NTF 는 버리지 말고 hex 로그**(전방 호환)
 - `RangeData.kt` — TWR 측정만 처리. 다른 타입은 로그 후 무시
 
-### Phase 4 — UciSerialDevice (T401~T406)
+### Phase 4 — UciSerialDevice (T401~T406) — ✅ 구현 완료 / T406 테스트 미작성
 세션 시퀀스는 원본 그대로:
 ```
 start:  SESSION_INIT → SESSION_SET_APP_CONFIG → RANGE_START
@@ -96,8 +101,8 @@ stop:   RANGE_STOP → SESSION_DEINIT
 - `SESSION_STATUS_NTF`: `Active` → RANGING / 명령에 의한 정상 전이가 아닌 Idle·DeInit → ERR
 - **해제 시 반드시 `RANGE_STOP → SESSION_DEINIT`** — 좀비 세션 금지(P7)
 
-### Phase 5 — OOB 연동·설정 (T501~T506)
-지금 **완전히 비어 있는 연결고리**다. `ConsoleViewModel` 은 `ble.oobInfo` 를 구독조차 하지 않는다.
+### Phase 5 — OOB 연동·설정 (T501~T506) — ✅ 완료
+비어 있던 연결고리를 채웠다. 구현된 흐름:
 ```
 OOB_INFO 수신
  → SessionID 교차 검증 (불일치 → 경고, 자동 시작 보류)
@@ -108,7 +113,7 @@ OOB_INFO 수신
 - 자동 시작 게이트는 원본 `OobAutoStartGate`(main.py:421~) 승계. 조건 미충족이면 **사유를 로그로**
 - `AppSettings` 에 UWB 전송 방식(`UCI` / `TEXT_CLI`) 추가 (기존 Boolean 구조 유지, enum 1개 추가)
 
-### Phase 6 — 실기기 검증 (T601~T608) `[needs-device]`
+### Phase 6 — 실기기 검증 (T603~T608) `[needs-device]` ← **여기서 시작**
 사람이 보드+폰을 들고 확인해야 한다. 아래 "실기기 확인 절차" 참고.
 
 ---
@@ -172,9 +177,14 @@ git submodule update --init _reference_controlee
 
 ## 8. 미해결 / 나중 결정할 것
 
+- **T406** — fake 트랜스포트로 세션 시퀀스(성공/각 단계 실패/해제 정리)를 검증하는 테스트가 아직 없다.
+  UciClient 레벨(T304)로 부분 대체돼 있다. 실기기 확인 전에 채우면 디버깅이 훨씬 쉬워진다
+- **폰 쪽 파라미터 대조** — `specs/007-uci-device/tasks.md` 의 대조표는 파이썬 원본과만 맞춰 뒀다.
+  `_reference_controlee/` 와의 대조는 사람이 해야 한다
+
 - **multicast(one-to-many)** — 이번 범위 밖. 파라미터 빌더는 controlee 목록을 받는 형태로
   만들어 두되, `MULTI_NODE_MODE=1` 경로는 후속 spec 에서
 - **명령 응답 타임아웃 값** — 초기 2 s 로 두고 실기기에서 조정
 - **001~005 의 `plan.md` 소급 작성 여부** — 새 규칙상 문서 3종이 필수인데 기존 feature 에는
   `plan.md` 가 없다. 신규 feature 부터 적용할지 소급할지 미결
-- **006 잔여 테스트** — T103(설정 조합), T304(ViewModel 교체), T502(전체 green) 미작성
+- **006 잔여 테스트** — T103(설정 조합)·T502(전체 green)는 007 작업 중 완료. **T304(ViewModel 교체) 미작성**

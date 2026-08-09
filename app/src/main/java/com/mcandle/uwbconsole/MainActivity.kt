@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
                 ConsoleViewModel(
                     initialSettings = settingsStore.load(),
-                    deviceFactory = { s -> createRadarDevice(applicationContext, s.simulateUwb) },
+                    deviceFactory = { s -> createRadarDevice(applicationContext, s) },
                     bleFactory = { s -> createBleOobChannel(applicationContext, s.simulateBle) },
                     portProvider = { s ->
                         listRadarPorts(applicationContext, s.simulateUwb).firstOrNull()

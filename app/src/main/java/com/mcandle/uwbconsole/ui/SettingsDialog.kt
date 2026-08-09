@@ -1,6 +1,7 @@
 package com.mcandle.uwbconsole.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.mcandle.uwbconsole.AppSettings
+import com.mcandle.uwbconsole.UwbTransport
 import com.mcandle.uwbconsole.ui.theme.AccentRadar
 import com.mcandle.uwbconsole.ui.theme.AccentWarn
 import com.mcandle.uwbconsole.ui.theme.BgPrimary
@@ -42,7 +44,8 @@ fun SettingsDialog(
 ) {
     var simUwb by remember(current) { mutableStateOf(current.simulateUwb) }
     var simBle by remember(current) { mutableStateOf(current.simulateBle) }
-    val edited = AppSettings(simulateUwb = simUwb, simulateBle = simBle)
+    var transport by remember(current) { mutableStateOf(current.uwbTransport) }
+    val edited = AppSettings(simulateUwb = simUwb, simulateBle = simBle, uwbTransport = transport)
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -66,6 +69,10 @@ fun SettingsDialog(
                 simulate = simUwb,
                 onChange = { simUwb = it },
             )
+            // 실물 UWB 일 때만 의미가 있다 — 시뮬은 전송 방식과 무관
+            if (!simUwb) {
+                TransportChoice(selected = transport, onChange = { transport = it })
+            }
             SettingToggle(
                 title = "BLE (OOB)",
                 simDesc = "SimulatorBleOobChannel — 폰 없이 OOB 흐름 재현",
@@ -129,6 +136,41 @@ private fun SettingToggle(
                 uncheckedThumbColor = TextDim,
             ),
         )
+    }
+}
+
+/**
+ * 실물 보드와 말하는 방식 선택 (007 T505).
+ *
+ * DWM3001CDK 의 기본 펌웨어(DW3_QM33 SDK)는 UCI 다 — 텍스트 CLI 는 다른 펌웨어용 경로다.
+ */
+@Composable
+private fun TransportChoice(selected: UwbTransport, onChange: (UwbTransport) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 8.dp)) {
+        Text("보드 통신 방식", style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+        UwbTransport.entries.forEach { option ->
+            val (label, desc) = when (option) {
+                UwbTransport.UCI -> "UCI (기본)" to "세션을 직접 수립 — DWM3001CDK 기본 펌웨어"
+                UwbTransport.TEXT_CLI -> "텍스트 CLI" to "START/STOP 명령 + DIST: 라인을 내보내는 펌웨어용"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onChange(option) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (option == selected) "●" else "○",
+                    color = if (option == selected) AccentRadar else TextDim,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+                Column {
+                    Text(label, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                    Text(desc, style = MaterialTheme.typography.bodySmall, color = TextDim)
+                }
+            }
+        }
     }
 }
 

@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mcandle.uwbconsole.AppSettings
 import com.mcandle.uwbconsole.ble.BleOobChannel
+import com.mcandle.uwbconsole.ble.OOB_LOG_PREFIX
+import com.mcandle.uwbconsole.ble.OobParseResult
 import com.mcandle.uwbconsole.ble.OobPeripheral
 import com.mcandle.uwbconsole.device.LINK_LOG_PREFIX
 import com.mcandle.uwbconsole.device.RadarDevice
+import com.mcandle.uwbconsole.device.uci.UciParams
 import com.mcandle.uwbconsole.parser.DeviceEvent
 import com.mcandle.uwbconsole.parser.Measurement
 import com.mcandle.uwbconsole.parser.ParseKind
@@ -99,13 +102,30 @@ class ConsoleViewModel(
     @Volatile
     private var autoOob = false // scan→connect→read 자동 진행 중 여부
 
+    // OOB → ranging 자동 시작 (007 T503). ranging 여부는 타임라인 도달 단계로 판정한다.
+    private val autoStartGate = OobAutoStartGate()
+
+    @Volatile
+    private var sessionIdMismatch = false
+
+    @Volatile
+    private var lastOobAddress: String? = null
+
+    @Volatile
+    private var lastLoggedBlocker: AutoStartBlocker? = null // 같은 대기 사유를 반복해 찍지 않기 위해
+
+    private val ranging: Boolean get() = reachedStage == SessionState.RANGING && !hasError
+
     init {
         viewModelScope.launch {
             _device.flatMapLatest { it.measurements }.conflate()
                 .collect { m -> synchronized(lock) { onMeasurement(m) } }
         }
         viewModelScope.launch {
-            _device.flatMapLatest { it.events }.collect { e -> synchronized(lock) { onEvent(e) } }
+            _device.flatMapLatest { it.events }.collect { e ->
+                synchronized(lock) { onEvent(e) }
+                tryOobAutoStart() // 연결/레인징 상태가 바뀌는 지점 — 보류된 자동 시작을 재확인
+            }
         }
         viewModelScope.launch {
             _device.flatMapLatest { it.logs }.collect { line -> synchronized(lock) { onLog(line) } }
@@ -122,6 +142,9 @@ class ConsoleViewModel(
         viewModelScope.launch {
             _ble.flatMapLatest { it.scanResults }.collect { found -> onScanResults(found) }
         }
+        viewModelScope.launch { // 007 T502 — OOB 로 받은 주소·SessionID 를 UWB 장치에 반영
+            _ble.flatMapLatest { it.oobInfo }.collect { result -> onOobInfo(result) }
+        }
         viewModelScope.launch { // 50ms 펌프 — 스냅샷 발행 + NO DATA 판정
             while (true) {
                 delay(UI_PUMP_INTERVAL_MS)
@@ -135,6 +158,7 @@ class ConsoleViewModel(
         if (newSettings == _settings.value) return
         viewModelScope.launch {
             autoOob = false
+            autoStartGate.cancel()
             runCatching { _device.value.disconnect() }
             runCatching { _ble.value.close() }
             synchronized(lock) {
@@ -171,12 +195,14 @@ class ConsoleViewModel(
                 return@launch
             }
             device.connect(port)
+            tryOobAutoStart() // "UWB 연결 대기" 로 보류됐던 자동 시작을 이어간다
         }
     }
 
     fun disconnect() {
         viewModelScope.launch {
             autoOob = false
+            autoStartGate.cancel()
             device.disconnect()
             runCatching { ble.disconnect() }
             synchronized(lock) { resetSession() } // 해제 = 세션 없음 → 타임라인 전부 대기색
@@ -226,6 +252,65 @@ class ConsoleViewModel(
             return
         }
         ble.connect(found.first())
+    }
+
+    /**
+     * OOB_INFO 수신 처리 (원본 FR-OOB-3/4/5/6 승계 — 007 T502~T504).
+     *
+     * SessionID 교차 검증 → 주소 반영 → (조건이 맞으면) 자동 시작.
+     * 불일치면 경고만 남기고 자동 시작을 보류한다 — 임의로 값을 바꾸지 않는다.
+     */
+    private fun onOobInfo(result: OobParseResult) {
+        val info = result.info ?: return // 파싱 실패는 ble 계층이 이미 로그로 남긴다
+        synchronized(lock) {
+            if (info.versionMismatch) {
+                onLog("$OOB_LOG_PREFIX 스펙 버전 불일치(v${info.protocolVersion}) — v1 규칙으로 해석함")
+            }
+            sessionIdMismatch = info.sessionId != UciParams.SESSION_ID
+            if (sessionIdMismatch) {
+                onLog(
+                    "$OOB_LOG_PREFIX SessionID 불일치: 콘솔 ${UciParams.SESSION_ID} ≠ 수신 ${info.sessionId}" +
+                        " — 자동 시작 보류",
+                )
+            }
+            val applied = device.applyOobParams(info.uwbAddress, info.sessionId)
+            if (applied) {
+                onLog("$OOB_LOG_PREFIX 폰 주소 자동 반영: ${info.uwbAddress}")
+                // FR-OOB-6: 주소가 바뀌어서 다시 온 경우
+                val prev = lastOobAddress
+                if (prev != null && prev != info.uwbAddress) {
+                    onLog(
+                        if (ranging) "$OOB_LOG_PREFIX 주소 변경됨($prev→${info.uwbAddress}) — 레인징 재시작 필요"
+                        else "$OOB_LOG_PREFIX 주소 변경됨: $prev → ${info.uwbAddress}",
+                    )
+                }
+            } else {
+                onLog("$OOB_LOG_PREFIX 현재 UWB 장치는 OOB 파라미터를 쓰지 않습니다 (주소는 표시용)")
+            }
+            lastOobAddress = info.uwbAddress
+            if (applied && !ranging) autoStartGate.request()
+        }
+        tryOobAutoStart()
+    }
+
+    /** 준비 조건이 갖춰졌으면 정확히 한 번 startRanging 한다 (원본 `_try_oob_autostart`). */
+    private fun tryOobAutoStart() {
+        val started = autoStartGate.consumeIfReady(
+            connected = device.isConnected(),
+            sessionReady = !sessionIdMismatch,
+            ranging = ranging,
+        )
+        if (started) {
+            lastLoggedBlocker = null
+            synchronized(lock) { onLog("$OOB_LOG_PREFIX 자동 시작: 준비 완료 → ranging 시작") }
+            startRanging()
+            return
+        }
+        val blocker = autoStartGate.lastBlocker
+        if (autoStartGate.pending && blocker != null && blocker != lastLoggedBlocker) {
+            lastLoggedBlocker = blocker
+            synchronized(lock) { onLog("$OOB_LOG_PREFIX 자동 시작 대기: ${autoStartWaitReason(blocker)}") }
+        }
     }
 
     private fun onOobEvent(e: DeviceEvent) {
