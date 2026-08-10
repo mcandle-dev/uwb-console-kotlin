@@ -14,20 +14,19 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 
-// 원본: _reference/uci/core.py 의 Client (명령-응답 매칭 + NTF 디스패치) (007 T301/T302)
-// 원본은 명령마다 스레드 블로킹 + _cmd_lock 이었다 → Mutex + CompletableDeferred 로 승계.
+// _reference/uci/core.py Client (command/response pairing + NTF dispatch) (007 T301/T302)
 
-/** 명령 응답 대기 상한 — 실기기 확인 후 조정 대상 (spec 007 미해결 항목). */
+/** Response wait timeout used by spec 007. */
 const val UCI_RESPONSE_TIMEOUT_MS = 2_000L
 
-/** 명령 전송/응답 대기 실패. 호출부는 이걸 잡아 ERR 이벤트로 올린다 (앱은 죽지 않는다 — P8). */
+/** Command/response failure. Raised out of I/O, then surfaced as ERR by caller. */
 class UciComException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
- * UCI 명령을 보내고 응답을 받는 클라이언트. NTF 는 [onNotification] 으로 흘린다.
+ * Sends UCI commands and dispatches notifications.
  *
- * - 명령은 [Mutex] 로 직렬화한다 (원본 `_cmd_lock` — UCI 는 한 번에 하나).
- * - 수신 루프는 전용 스코프에서 돌며 **콜백 호출만** 한다 (P2).
+ * - Commands are serialized with [Mutex].
+ * - Notifications are emitted only through [onNotification].
  */
 class UciClient(
     private val channel: UciByteChannel,
@@ -54,7 +53,7 @@ class UciClient(
         readerJob = scope.launch { readLoop() }
     }
 
-    /** 수신 루프를 멈추고 채널을 닫는다 — stop flag → cancel/join → close (P7). */
+    /** Stops the read loop and closes the channel in stop-flag -> cancel/join -> close order. */
     suspend fun close() {
         running = false
         readerJob?.cancelAndJoin()
@@ -68,36 +67,42 @@ class UciClient(
     fun isRunning(): Boolean = running
 
     /**
-     * 명령을 보내고 대응하는 응답 페이로드를 돌려준다.
-     *
-     * 같은 (GID, OID) 응답만 받아들이며, 시간 초과·전송 실패는 [UciComException] 이다.
+     * Sends a command and waits for the matching response payload.
      */
     suspend fun command(gid: Gid, oid: Int, payload: ByteArray): ByteArray = commandMutex.withLock {
-        if (!running) throw UciComException("트랜스포트가 닫혀 있음")
+        if (!running) throw UciComException("UCI client is not running")
         val deferred = CompletableDeferred<UciMessage>()
         pendingResponse = deferred
         try {
+            onLog(
+                "$UCI_LOG_PREFIX TX ${gid.name}/0x%02X len=${payload.size} payload=${payload.toHex()}"
+                    .format(oid),
+            )
             encodeCommand(gid, oid, payload).forEach { packet ->
                 try {
                     channel.write(packet, UCI_WRITE_TIMEOUT_MS)
                 } catch (e: Exception) {
-                    throw UciComException("명령 전송 실패 (gid=${gid.name} oid=0x%02X)".format(oid), e)
+                    throw UciComException("command write failed (gid=${gid.name} oid=0x%02X)".format(oid), e)
                 }
             }
             val response = try {
                 withTimeout(responseTimeoutMs) { deferred.await() }
             } catch (e: TimeoutCancellationException) {
                 throw UciComException(
-                    "응답 시간 초과 ${responseTimeoutMs}ms (gid=${gid.name} oid=0x%02X)".format(oid),
+                    "response timeout after ${responseTimeoutMs}ms (gid=${gid.name} oid=0x%02X)".format(oid),
                     e,
                 )
             }
             if (response.gid != gid || response.oid != oid) {
                 throw UciComException(
-                    "응답 불일치: 기대 ${gid.name}/0x%02X, 수신 ${response.gid.name}/0x%02X"
+                    "response mismatch expected ${gid.name}/0x%02X, got ${response.gid.name}/0x%02X"
                         .format(oid, response.oid),
                 )
             }
+            onLog(
+                "$UCI_LOG_PREFIX RX ${gid.name}/0x%02X len=${response.payload.size} payload=${response.payload.toHex()}"
+                    .format(oid),
+            )
             response.payload
         } finally {
             pendingResponse = null
@@ -110,11 +115,16 @@ class UciClient(
             val n = try {
                 channel.read(buf, UCI_READ_TIMEOUT_MS)
             } catch (e: Exception) {
-                onLog("$UCI_LOG_PREFIX 수신 오류 (케이블 분리?): ${e.message}")
+                onLog("$UCI_LOG_PREFIX read error: ${e.message}")
                 running = false
                 return
             }
-            if (n <= 0) continue // 타임아웃 — 종료 플래그만 확인하고 계속
+            if (n <= 0) continue
+            
+            // Raw RX 데이터 로그 추가 (Troubleshooting용)
+            val rawHex = buf.copyOfRange(0, n).joinToString("") { "%02x".format(it) }
+            onLog("$UCI_LOG_PREFIX RAW RX: $rawHex")
+
             assembler.feed(buf, n).forEach(::dispatch)
         }
     }
@@ -124,12 +134,12 @@ class UciClient(
             MessageType.RESPONSE -> {
                 val waiting = pendingResponse
                 if (waiting == null || !waiting.complete(message)) {
-                    onLog("$UCI_LOG_PREFIX 대기 없는 응답 무시: ${message.gid.name}/0x%02X".format(message.oid))
+                    onLog("$UCI_LOG_PREFIX unexpected response: ${message.gid.name}/0x%02X".format(message.oid))
                 }
             }
             MessageType.NOTIFICATION -> onNotification(message)
             else -> onLog(
-                "$UCI_LOG_PREFIX 처리하지 않는 패킷 mt=${message.messageType.name} " +
+                "$UCI_LOG_PREFIX unsupported frame mt=${message.messageType.name} " +
                     "gid=${message.gid.name} oid=0x%02X: ${message.payloadHex()}".format(message.oid),
             )
         }

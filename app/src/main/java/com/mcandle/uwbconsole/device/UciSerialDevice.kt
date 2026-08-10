@@ -1,6 +1,7 @@
 package com.mcandle.uwbconsole.device
 
 import android.hardware.usb.UsbManager
+import android.util.Log
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.mcandle.uwbconsole.device.uci.AppConfig
 import com.mcandle.uwbconsole.device.uci.Gid
@@ -113,7 +114,10 @@ class UciSerialDevice(
         client = UciClient(
             channel = channel,
             onNotification = ::onNotification,
-            onLog = { _logs.tryEmit(it) },
+            onLog = { line ->
+                Log.d("UciSerialDevice", line)
+                _logs.tryEmit(line)
+            },
             dispatcher = dispatcher,
         ).also { it.start() }
         _logs.tryEmit("$UCI_LOG_PREFIX 트랜스포트 열림 (port=$port, baud=$baud)")
@@ -176,7 +180,8 @@ class UciSerialDevice(
             try {
                 block()
             } catch (e: UciComException) {
-                emitErr(STEP_UCI_COM, e.message ?: "통신 오류")
+                val detail = e.cause?.let { "${e.message} (cause: ${it.message})" } ?: e.message
+                emitErr(STEP_UCI_COM, detail ?: "통신 오류")
             }
         }
     }

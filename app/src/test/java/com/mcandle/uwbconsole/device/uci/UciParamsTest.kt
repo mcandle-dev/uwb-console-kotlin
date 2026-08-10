@@ -174,5 +174,3 @@ class UciParamsTest {
         shouldThrow<IllegalStateException> { encodeAppConfigs(listOf(AppConfig(0x7F, 1))) }
     }
 }
-
-internal fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }

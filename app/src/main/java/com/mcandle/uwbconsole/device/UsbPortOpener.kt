@@ -39,6 +39,9 @@ fun openUsbSerialPort(
         driver.ports.first().apply {
             open(connection)
             setParameters(baud, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+            // nRF52833 USB CDC (J20) 는 호스트가 DTR/RTS 신호를 주어야 통신을 시작하는 경우가 많음
+            dtr = true
+            rts = true
         }
     } catch (e: Exception) {
         log("$LINK_LOG_PREFIX 연결 실패: ${friendlyOpenError(portName, e)}")

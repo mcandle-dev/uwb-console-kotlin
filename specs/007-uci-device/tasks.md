@@ -125,3 +125,4 @@ Phase 4 로 넘어간다 (실기기 없이 검증 가능한 범위를 최대한 
       disconnect 에서 cancelAndJoin. 이것이 전체 테스트 스위트를 무한 정지시키던 원인이었다 (005 T101 후속)
   (2) `UciClientTest` 가 `= runBlocking {}` 형태라 값을 반환해 JUnit5 가 5건 중 2건을 건너뛰던 문제 →
       블록 본문으로 교정, 모든 조건 대기에 상한 부여
+- 2026-08-10 UciClient TX/RX �� �α� �߰�. `SESSION_INIT` / `SET_APP_CONFIG` / `RANGE_START` �� payload hex �� response hex �� ���⵵�� �����߰�, �α� ���� ���� �׽�Ʈ�� �߰���. �׽�Ʈ�� �̽���(`JAVA_HOME` �̼���).
