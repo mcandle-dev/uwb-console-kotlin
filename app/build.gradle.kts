@@ -17,6 +17,11 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
+
+        ndk {
+            // 지원하는 ABI 명시. 에뮬레이터(x86_64)와 실기기(arm64-v8a) 모두 대응
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+        }
     }
 
     buildTypes {

@@ -53,11 +53,12 @@ class UciClientTest {
     private fun client(
         channel: FakeChannel,
         notifications: LinkedBlockingQueue<UciMessage> = LinkedBlockingQueue(),
+        logs: MutableList<String>? = null,
         timeoutMs: Long = 1_000,
     ) = UciClient(
         channel = channel,
         onNotification = { notifications.put(it) },
-        onLog = { },
+        onLog = { line -> logs?.add(line) },
         responseTimeoutMs = timeoutMs,
         dispatcher = Dispatchers.IO,
     )
@@ -67,7 +68,8 @@ class UciClientTest {
     fun commandReturnsMatchingResponse() {
         runBlocking {
             val channel = FakeChannel()
-            val c = client(channel)
+            val logs = mutableListOf<String>()
+            val c = client(channel, logs = logs)
             c.start()
             try {
                 val deferred = async(Dispatchers.IO) {
@@ -82,6 +84,8 @@ class UciClientTest {
                 )
                 val response = withTimeout(AWAIT_TIMEOUT_MS) { deferred.await() }
                 parseSessionInitResponse(response) shouldBe (UciStatus.OK to 42L)
+                logs.first() shouldBe "$UCI_LOG_PREFIX TX SESSION/0x00 len=5 payload=2a00000000"
+                logs.last() shouldBe "$UCI_LOG_PREFIX RX SESSION/0x00 len=5 payload=002a000000"
             } finally {
                 c.close()
             }

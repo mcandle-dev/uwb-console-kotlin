@@ -162,7 +162,8 @@ fun splitDestMacs(text: String): List<String> {
 /**
  * SESSION_SET_APP_CONFIG 파라미터 목록 (원본 `build_app_configs()` — **순서까지 동일**).
  *
- * 순서가 달라도 펌웨어는 받아들일 수 있으나, 원본과 diff 가 나면 실패 원인 추적이 불가능해진다.
+ * 2026-08-10 수정: 특정 펌웨어에서 0x32(MAX_MEASUREMENTS) 에러 및 페이로드 크기 제한(100B) 이슈가 있어
+ * 필수 파라미터 위주로 축소함.
  */
 fun buildAppConfigs(destMacsUci: List<Long>): List<AppConfig> {
     val multiNodeMode =
@@ -184,16 +185,16 @@ fun buildAppConfigs(destMacsUci: List<Long>): List<AppConfig> {
         AppConfig(AppConfigId.VENDOR_ID, UciParams.VENDOR_ID),
         AppConfig(AppConfigId.STATIC_STS_IV, UciParams.STATIC_STS_IV, null),
         AppConfig(AppConfigId.AOA_RESULT_REQ, UciParams.AOA_RESULT_REQ),
-        AppConfig(AppConfigId.UWB_INITIATION_TIME, UciParams.UWB_INITIATION_TIME, null),
+        // AppConfig(AppConfigId.UWB_INITIATION_TIME, UciParams.UWB_INITIATION_TIME, null),
         AppConfig(AppConfigId.PREAMBLE_CODE_INDEX, UciParams.PREAMBLE_CODE_INDEX),
         AppConfig(AppConfigId.SFD_ID, UciParams.SFD_ID),
         AppConfig(AppConfigId.SLOT_DURATION, UciParams.SLOT_DURATION_RSTU),
         AppConfig(AppConfigId.RANGING_INTERVAL, UciParams.RANGING_DURATION_MS),
         AppConfig(AppConfigId.SLOTS_PER_RR, UciParams.SLOTS_PER_RR),
-        AppConfig(AppConfigId.MAX_NUMBER_OF_MEASUREMENTS, UciParams.MAX_NUMBER_OF_MEASUREMENTS),
-        AppConfig(AppConfigId.HOPPING_MODE, UciParams.HOPPING_MODE),
+        // AppConfig(AppConfigId.MAX_NUMBER_OF_MEASUREMENTS, UciParams.MAX_NUMBER_OF_MEASUREMENTS),
+        // AppConfig(AppConfigId.HOPPING_MODE, UciParams.HOPPING_MODE),
         AppConfig(AppConfigId.RSSI_REPORTING, UciParams.RSSI_REPORTING),
-        AppConfig(AppConfigId.BLOCK_STRIDE_LENGTH, UciParams.BLOCK_STRIDE_LENGTH),
+        // AppConfig(AppConfigId.BLOCK_STRIDE_LENGTH, UciParams.BLOCK_STRIDE_LENGTH),
         AppConfig(AppConfigId.NUMBER_OF_CONTROLEES, destMacsUci.size),
         AppConfig.ofList(AppConfigId.DST_MAC_ADDRESS, destMacsUci),
         AppConfig(AppConfigId.STS_LENGTH, UciParams.STS_LENGTH),

@@ -60,8 +60,15 @@ fun parseRangeData(payload: ByteArray): RangeData {
     val list = ArrayList<TwrMeasurement>(count)
     if (measType == RangingMeasType.TWR) {
         repeat(count) {
-            if (b.remaining() < TWR_RECORD_LEN) return@repeat // 잘린 NTF 는 읽은 만큼만 (P8)
-            list.add(readTwr(b, macSize))
+            // 보드마다 TWR 레코드 뒤의 RFU 길이나 전체 배치가 미세하게 다를 수 있음
+            // 한 건 읽기 실패해도 다음 패킷을 위해 현재 루프만 종료 (P8)
+            try {
+                if (b.remaining() < TWR_RECORD_LEN) return@repeat
+                list.add(readTwr(b, macSize))
+            } catch (e: Exception) {
+                // 개별 측정치 파싱 에러는 무시하고 읽은 데까지만 반환
+                return@repeat
+            }
         }
     }
     return RangeData(seq, handle, interval, measType, macSize, list)

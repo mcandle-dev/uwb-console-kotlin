@@ -13,7 +13,21 @@
 
 ---
 
-## 2026-08-10
+## 2026-08-10 (2)
+
+### 수정
+- **`toHex` 미정의 빌드 오류** — `UciClient.kt` 등에서 참조하던 `ByteArray.toHex()`가 누락되어 빌드가 실패하던 문제 해결. `device/uci/UciUtils.kt`에 공통 확장 함수로 신설 및 테스트 코드의 중복 정의 제거.
+- **DWM3001CDK J20(User USB) 통신 불가** — 호스트가 통신 준비가 되었음을 알리는 DTR/RTS 신호가 없어 보드가 데이터를 수용하지 않던 문제. `UsbPortOpener.kt`에서 포트 오픈 시 `dtr=true`, `rts=true` 설정을 추가하여 해결.
+- **`SET_APP_CONFIG` 실패 (0x32 SYNTAX_ERR)** — 보드 펌웨어가 `MAX_NUMBER_OF_MEASUREMENTS`(0x32) 파라미터를 거부하고 100바이트 이상의 페이로드를 처리하지 못하던 문제. `buildAppConfigs()`에서 문제 항목을 제거하고 필수 파라미터 위주로 최적화하여 세션 수립 성공.
+- **레인징 데이터 수신 시 간헐적 Crash** — 보드마다 미세하게 다른 `RANGE_DATA` 규격이나 빠른 수신 속도(100ms)로 인해 발생할 수 있는 파싱 예외 대응. `RangeData.kt`에 개별 측정치 단위의 try-catch를 추가하여 안정성 강화.
+
+### 변경
+- **UCI 진단 로그 강화** — 보드로부터 들어오는 가공되지 않은 바이트를 확인하기 위한 `RAW RX` 로그 추가. 모든 UCI 관련 로그(TX/RX/RAW)를 안드로이드 **Logcat(`tag:UciSerialDevice`)**으로도 동시 출력하도록 연동하여 디버깅 편의성 개선.
+
+### 테스트
+- **실기기 확인 성공 `[pass]`** — DWM3001CDK(J20 포트) 연결 후 `Connect` -> `Start Ranging` 시퀀스가 정상 동작하며, 실제 거리 측정 데이터가 `RAW RX`로 들어오는 것을 확인 (007 T603~T608).
+
+---
 
 ### 문서
 - **`docs/dev_guide.md` 신설** — 개발자용 종합 가이드. 안드로이드 Kotlin 초급자 기준으로 작성.
