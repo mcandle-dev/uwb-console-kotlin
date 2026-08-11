@@ -10,7 +10,8 @@ Phase 1: Controller 포팅 + 폰 USB-OTG 로 DWM3001CDK 연결.
 2. 현재 작업 중인 `specs/NNN-*/` 의 `spec.md` → `plan.md` → `tasks.md`
 3. `design.md` — UI 작업 시
 4. `_reference/README.md` + 해당 원본 소스 — 포팅 대상 이해
-5. `_reference_controlee/` — BLE OOB 작업 시 (프로토콜 진실의 원천)
+5. `docs/oob/BLE_OOB_인터페이스_사양서.md` — BLE OOB 작업 시 (**v0.3~ 마스터**, 폰 리포에 사본)
+6. `docs/repo_guide.md` — 브랜치·태그·크로스 리포 규칙 (Phase 2~)
 
 ## 참조 소스 (읽기 전용 — 절대 수정 금지)
 - `_reference/` → Python Flet 원본 (radar_test_console)
@@ -69,7 +70,8 @@ feature 디렉터리는 **항상 세 문서를 모두 갖는다**. 하나라도 
 2. `specs/NNN-*/tasks.md` 의 `## 기록` 절에 태스크별 한 줄이 남아 있는지
 3. 화면·조작·오류 문구가 바뀌었으면 `docs/user_guide/` 반영
 4. 원칙과 충돌하는 변경이면 `constitution.md` 개정(개정일 + 근거 spec 번호)이 선행됐는지
-5. 테스트: `gradlew testSimDebugUnitTest` (사람이 Studio 로 빌드 중이면 충돌 주의)
+5. **OOB 바이트 계약을 건드렸으면** 사양서 버전 업 + 폰 리포 동시 반영 + **submodule pin bump 가 같은 PR 에 있는지** (`docs/repo_guide.md` §6)
+6. 테스트: `gradlew testSimDebugUnitTest` (사람이 Studio 로 빌드 중이면 충돌 주의)
 
 ## 루프 엔지니어링 운영 (maker / checker)
 ### maker 세션 (이 파일을 읽는 대부분의 세션)

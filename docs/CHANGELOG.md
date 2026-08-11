@@ -13,6 +13,25 @@
 
 ---
 
+## 2026-08-11
+
+### 문서
+- **Phase 2 착수 — repo 관리 규칙 확정** (`docs/repo_guide.md` 신설). 새 리포 없이 main 단일 trunk,
+  버전은 태그 `v<M>.<m>_<UWB역할>_<BLE역할>` 로 고정 (v1 짝: `v1.0_controller_scanner` ↔
+  `v1.0_controlee_advertise`). 장수 v2 브랜치·버전별 문서 분기 금지. (008 T002)
+- **constitution 개정** — P11-a/P11-b (controlee 동시 개발·사양서 마스터 이관), P18 신설 (태그·원자 규칙). (008 T002)
+- **BLE OOB 사양서 v0.3 Draft** — 마스터를 이 리포 `docs/oob/` 로 이관. 3모드(SCANNER/BEACON/ADVERTISE)
+  도입, 광고 Service Data 규격(28B≤31B), 콘솔→폰 방향 UUID `5F1D0003` 신설. payload v1 7B 무변경.
+  ADVERTISE 병행안은 §2-1 미결 `[human]`. (008 T001)
+- **specs/008-ble-beacon 신설** — spec/plan/tasks 3종. 인터페이스 유지 전략 (A) 채택 근거를 plan D1 에 기록. (008)
+- **controlee handoff** — 폰 리포(`D:\dev\uwb_controlee_app`) `docs/handoff/` 에 인수 문서 + 사양서 v0.3 사본 전달 (커밋은 폰 세션 몫). (008 T003)
+
+### 변경
+- **controlee submodule pin → `38ca0c8`** (`v1.0_controlee_advertise`) — v1 짝 태그를 pin 으로 기록.
+  이전 pin 은 OOB 없던 시절(e36272f). (008)
+
+---
+
 ## 2026-08-10 (2)
 
 ### 수정

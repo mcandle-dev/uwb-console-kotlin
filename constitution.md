@@ -67,6 +67,14 @@ Parser (순수 Kotlin 함수)
     무증상 실패가 난다 — 임의 변경 금지, 단일 파일에서만 정의한다 (P11 과 같은 원칙).
 - **P11.** BLE OOB 프로토콜은 `_reference_controlee/` 의 Controlee 구현과
   바이트 단위로 호환되어야 한다. Controlee 를 진실의 원천으로 삼는다.
+  - **P11-a (2026-08-11 개정, spec 008).** Phase 2 부터 Controlee 앱도 함께 개발한다.
+    단 **submodule 워킹트리(`_reference*`) 안에서의 수정·커밋은 여전히 금지**다
+    (detached HEAD — 커밋 유실 위험). Controlee 변경은 별도 작업 클론
+    (`D:\dev\uwb_controlee_app`)에서 하고, submodule 은 "이 콘솔 커밋이 어느 Controlee
+    커밋과 짝이었나"를 기록하는 **계약 pin** 으로만 쓴다.
+  - **P11-b (2026-08-11 개정, spec 008).** OOB 사양서 마스터는 v0.3 부터
+    `docs/oob/BLE_OOB_인터페이스_사양서.md`(이 리포)다. 바이트 계약 변경 절차는
+    `docs/repo_guide.md` §6 (사양서 개정 → 양 리포 구현 → **pin bump 동일 PR** → 짝 태그).
 
 ## 5. 루프 엔지니어링 (maker / checker)
 
@@ -87,3 +95,10 @@ Parser (순수 Kotlin 함수)
   인터페이스 경계는 Phase 1 에 반드시 존재해야 한다.
 - **P17.** 이 앱은 bring-up 테스트 도구다. 과도한 아키텍처(DI 프레임워크,
   멀티모듈)를 도입하지 않는다. 단일 모듈 + 패키지 분리로 충분하다.
+
+## 7. 리포·버전 관리 (2026-08-11 신설, spec 008)
+
+- **P18.** 버전은 **태그**로 고정한다 (`v<major>.<minor>_<UWB역할>_<BLE역할>`,
+  예: `v1.0_controller_scanner` ↔ `v1.0_controlee_advertise`).
+  포크·새 리포·장수 v2 브랜치·버전별 문서 분기(README 2개 등)를 금지한다.
+  양 리포의 짝 태그는 같은 날 부착한다. 상세 규칙은 `docs/repo_guide.md`.

@@ -657,6 +657,11 @@ flowchart LR
 
 ## 5.1 BLE 인터페이스 방식 변경 (Scanner → Beacon Advertise, Phase 2)
 
+> **📌 이 시나리오는 `specs/008-ble-beacon/` 으로 실행 중이다 (2026-08-11 착수).**
+> 아래 내용과 008 spec 이 다르면 008 spec 이 최신이다. 주요 차이: 모드가 2개(GATT/BEACON)가
+> 아니라 **3개(SCANNER/BEACON/ADVERTISE)** 로 확정됐고(ADVERTISE = 콘솔 송출, 방향 역전),
+> 사양서 v0.3 개정이 선행됐다 (`docs/oob/BLE_OOB_인터페이스_사양서.md`).
+
 ### 무엇이 바뀌는가
 
 | | 현재 (Phase 1) | Phase 2 |
