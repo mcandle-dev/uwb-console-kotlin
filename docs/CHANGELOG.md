@@ -22,6 +22,10 @@
   ADVERTISE 선택 시 광고 권한 자동 요청. (008 T202, 근거: docs/handoff/HANDOFF_T002)
 
 ### 문서
+- **`docs/TODO.md` 를 008 검수 인수인계로 교체** — 이전 007 인수인계는 실기기 검증까지 전부
+  해소(git 이력 참조). 실기기 검수 10~14 절차·콘솔 쪽 로그 진단 지도·마무리 절차(태그·pin bump)·
+  후속 검토 항목 포함. 폰 리포 `docs/TODO.md`(feature/001-ble-3mode) 와 나란히 펴놓고 합동
+  테스트하는 구조. 검수 14 부분 통과(콘솔 ADVERTISE 광고 nRF 실측) 기록
 - **BLE OOB 사양서 v0.4** — §2-1 Draft 해제(병행 송출 확정) + §2-2 역할 정리 신설:
   **콘솔의 Phase 2 정체성은 송출·관찰자(BEACON/ADVERTISE)**, SCANNER 는 v1 회귀용.
   폰 백그라운드 웨이크는 폰 리포 spec 002(cold-wake) — 콘솔 계약 무변경. 폰 리포 사본 전달
