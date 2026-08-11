@@ -63,3 +63,6 @@ plan.md 의 결정(D1~D7)을 실행 순서로 쪼갠 것. 상태는 maker 가 `[
   ADVERTISE = 송출+관찰 병행 구현, 설정 UI 활성화, ADVERTISE 런타임 권한. 147/147 green.
   폰의 백그라운드 웨이크는 폰 spec 002(cold-wake) — 콘솔 계약 무변경 (기존 광고가 트리거).
   잔여: Phase 4 실기기 검수 10~14 [needs-device] + 태그 (T401~T404).
+- 2026-08-12 검수 14 부분 [pass] — nRF Connect 실측(사람): 콘솔(Galaxy Note20 5G) ADVERTISE
+  광고 수신 확인. raw `18 21 <5F1D0003 LE> 01 0000 2A000000` + 스캔응답 이름. UUID·payload 7B·
+  session LE 모두 계약 일치, 본 광고 25B ≤ 31B (Flags 생략, 여유 6B). 폰 비컨(5F1D0001) 캡처는 잔여.
