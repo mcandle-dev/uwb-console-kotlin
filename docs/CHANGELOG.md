@@ -15,6 +15,11 @@
 
 ## 2026-08-11
 
+### 수정
+- **main 테스트 red 복구** — 2026-08-10 실기기 최적화(PR #1)가 `buildAppConfigs` 를 26→22개로
+  축소하면서 `UciParamsTest` 스냅샷을 갱신하지 않아 `testSimDebugUnitTest` 가 실패하던 것을
+  검증된 22개 구성으로 동기화. 142/142 green. (007 후속)
+
 ### 문서
 - **Phase 2 착수 — repo 관리 규칙 확정** (`docs/repo_guide.md` 신설). 새 리포 없이 main 단일 trunk,
   버전은 태그 `v<M>.<m>_<UWB역할>_<BLE역할>` 로 고정 (v1 짝: `v1.0_controller_scanner` ↔
@@ -29,6 +34,9 @@
 ### 변경
 - **controlee submodule pin → `38ca0c8`** (`v1.0_controlee_advertise`) — v1 짝 태그를 pin 으로 기록.
   이전 pin 은 OOB 없던 시절(e36272f). (008)
+- **v1/v2 동시 설치 지원** — v2 의 `applicationId` 를 `com.mcandle.uwbconsole.v2` 로 분리
+  (versionCode 2 / versionName 2.0), 런처 이름 "UWB Console 2". v1 APK 와 한 폰에 공존.
+  provider 없음·USB_PERMISSION 브로드캐스트는 `setPackage` 자기 앱 한정이라 충돌 요소 없음. (008 T100)
 
 ---
 

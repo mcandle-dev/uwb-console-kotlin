@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">UWB Console</string>
+    <!-- v1 APK("UWB Console")와 한 폰에 나란히 뜨므로 런처에서 구분되는 이름을 쓴다 (spec 008) -->
+    <string name="app_name">UWB Console 2</string>
 </resources>

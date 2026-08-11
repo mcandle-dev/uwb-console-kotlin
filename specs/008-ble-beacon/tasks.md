@@ -11,6 +11,9 @@ plan.md 의 결정(D1~D7)을 실행 순서로 쪼갠 것. 상태는 maker 가 `[
 
 ## Phase 1 — 상수·모델·시뮬레이터 (JVM 검증 구간)
 
+- [maker-ready] T100 v1/v2 동시 설치 — `applicationId` → `com.mcandle.uwbconsole.v2`, versionCode 2 /
+      versionName 2.0, 런처 이름 "UWB Console 2". provider 없음·USB_PERMISSION 은
+      setPackage 로 자기 앱 한정임을 확인 완료 (충돌 요소 0)
 - [ ] T101 `OobParams.kt` 에 `ADV_INFO_UUID`·`OBSERVE_TIMEOUT_MS` 추가 (D6)
 - [ ] T102 `AppSettings.kt` 에 `BleMode { SCANNER, BEACON, ADVERTISE }` + 영속화 + 라벨 (D5)
 - [ ] T103 `SimulatorBleOobChannel` mode 파라미터 + 커넥션리스 이벤트 순서 (D4)
@@ -40,3 +43,4 @@ plan.md 의 결정(D1~D7)을 실행 순서로 쪼갠 것. 상태는 maker 가 `[
 ## 기록
 
 - 2026-08-11 T001~T003 완료 — 사양서 v0.3 Draft·repo_guide·P11-a/b·P18·handoff 작성, controlee pin → 38ca0c8 (b49b369). 3모드 (나)안 확정(사용자), ADVERTISE 병행안은 §2-1 미결로 T004 대기.
+- 2026-08-11 T100 [maker-ready] (2cee826) — applicationId `.v2` 분리·이름 "UWB Console 2"·versionCode 2. testSimDebugUnitTest 142/142 green (선행: 007 스냅샷 정합 22afd70 으로 main red 복구). 실제 v1 APK 와의 동시 설치는 [needs-device].

@@ -25,6 +25,9 @@ UWB 역할은 모든 모드에서 불변 (보드=controller, 폰=controlee). **`
 ## 범위
 
 ### 포함
+- **v1/v2 동시 설치** (2026-08-11 사용자 요청): v2 의 `applicationId` 를
+  `com.mcandle.uwbconsole.v2` 로 분리 — v1 APK(태그 `v1.0_controller_scanner` 빌드)와
+  한 폰에 공존. 런처 이름도 "UWB Console 2" 로 구분. namespace·코드 패키지는 무변경
 - 사양서 v0.3 의 모드 2·3 콘솔 측 구현 (`ble/` 안에서만)
 - `AppSettings` 에 `BleMode { SCANNER, BEACON, ADVERTISE }` + 영속화 + 설정 UI 선택
 - 시뮬레이터가 3모드 전부 재현 (하네스 — 폰 없이 검증)

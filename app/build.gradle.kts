@@ -12,11 +12,14 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.mcandle.uwbconsole"
+        // v2(Phase 2, spec 008)부터 applicationId 를 분리해 v1 APK(com.mcandle.uwbconsole,
+        // 태그 v1.0_controller_scanner 빌드)와 한 폰에 동시 설치할 수 있게 한다.
+        // namespace(코드 패키지)는 그대로 — 소스 변경 0줄.
+        applicationId = "com.mcandle.uwbconsole.v2"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "2.0"
 
         ndk {
             // 지원하는 ABI 명시. 에뮬레이터(x86_64)와 실기기(arm64-v8a) 모두 대응
