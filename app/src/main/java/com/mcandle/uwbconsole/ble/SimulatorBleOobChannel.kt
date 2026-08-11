@@ -84,8 +84,8 @@ class SimulatorBleOobChannel(
         if (connectionless) {
             _logs.tryEmit("$OOB_LOG_PREFIX 광고 관찰 시작 (시뮬레이터, ${mode.name})")
             if (mode == BleMode.ADVERTISE) {
-                // T202(§2-1 확정) 전까지 송출은 로그로만 재현 — 관찰 동작은 BEACON 과 동일
-                _logs.tryEmit("$OOB_LOG_PREFIX 광고 송출 시뮬레이션 (ADV_INFO $ADV_INFO_UUID)")
+                // §2-1 병행: 실물은 송출+관찰 동시 — 시뮬은 송출을 로그로 재현, 관찰 동작은 BEACON 과 동일
+                _logs.tryEmit("$OOB_LOG_PREFIX ADV_INFO 광고 송출 시작 (시뮬레이터)")
             }
         } else {
             _logs.tryEmit("$OOB_LOG_PREFIX 스캔 시작 (시뮬레이터)")

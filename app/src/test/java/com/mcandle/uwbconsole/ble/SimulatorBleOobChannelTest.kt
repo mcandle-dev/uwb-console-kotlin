@@ -134,7 +134,7 @@ class SimulatorBleOobChannelTest {
             ch.disconnect()
         }
 
-        /** ADVERTISE: 관찰 동작은 BEACON 과 동일 (송출은 T202 — §2-1 확정 대기). */
+        /** ADVERTISE: 관찰 동작은 BEACON 과 동일 (송출은 병행 — 시뮬은 로그로 재현, §2-1). */
         @Test
         fun advertise_mode_observe_behaves_like_beacon() = runTest {
             val ch = newChannel(mode = BleMode.ADVERTISE)

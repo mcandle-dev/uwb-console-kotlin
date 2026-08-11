@@ -30,7 +30,7 @@ enum class BleMode {
     /** 커넥션리스 관찰 — 폰 광고의 Service Data 에서 OOB_INFO 수신. 연결 없음. */
     BEACON,
 
-    /** 커넥션리스 송출 — 보드 MAC·Session ID 를 광고로 알림. §2-1 확정 대기 (T202 전까지 선택 불가). */
+    /** 커넥션리스 송출+관찰 병행 — 보드 MAC·Session ID 를 광고하고 폰 비컨을 관찰 (§2-1, Phase 2 목표 모드). */
     ADVERTISE,
 }
 

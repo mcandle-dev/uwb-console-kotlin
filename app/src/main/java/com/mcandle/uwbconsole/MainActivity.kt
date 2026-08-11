@@ -79,8 +79,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         // 실물 OOB 를 고른 순간 BLE 런타임 권한을 확보한다 (미보유 시 스캔이 조용히 실패 — P8)
+        // ADVERTISE 모드는 송출 권한이 추가로 필요하다 (008 T202)
         lifecycleScope.launch {
-            viewModel.settings.collect { s -> if (!s.simulateBle) requestBlePermissionsIfNeeded() }
+            viewModel.settings.collect { s ->
+                if (!s.simulateBle) requestBlePermissionsIfNeeded(advertise = s.bleMode == BleMode.ADVERTISE)
+            }
         }
 
         setContent {
@@ -105,8 +108,13 @@ class MainActivity : ComponentActivity() {
         sessionId = UciParams.SESSION_ID,
     )
 
-    private fun requestBlePermissionsIfNeeded() {
-        val needed = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+    private fun requestBlePermissionsIfNeeded(advertise: Boolean = false) {
+        val wanted = buildList {
+            add(Manifest.permission.BLUETOOTH_SCAN)
+            add(Manifest.permission.BLUETOOTH_CONNECT)
+            if (advertise) add(Manifest.permission.BLUETOOTH_ADVERTISE)
+        }
+        val needed = wanted
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (needed.isNotEmpty()) blePermissionLauncher.launch(needed.toTypedArray())
     }

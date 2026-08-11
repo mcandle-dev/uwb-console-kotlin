@@ -184,25 +184,22 @@ private fun TransportChoice(selected: UwbTransport, onChange: (UwbTransport) -> 
 }
 
 /**
- * BLE OOB 교환 모드 선택 (008 T301) — 폰 앱의 모드와 짝이어야 동작한다 (사양서 v0.3 §2).
- *
- * ADVERTISE 는 사양서 §2-1 확정 대기(T202) — 확정 전까지 선택 불가로 노출만 한다.
+ * BLE OOB 교환 모드 선택 (008 T301/T202) — 폰 앱의 모드와 짝이어야 동작한다 (사양서 v0.4 §2).
  */
 @Composable
 private fun BleModeChoice(selected: BleMode, onChange: (BleMode) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 8.dp)) {
         Text("OOB 교환 방식", style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
         BleMode.entries.forEach { option ->
-            val enabled = option != BleMode.ADVERTISE
             val (label, desc) = when (option) {
-                BleMode.SCANNER -> "스캐너 (기본)" to "폰과 GATT 연결해 OOB 정보 수신 — 폰 앱은 '광고(GATT)' 모드"
+                BleMode.SCANNER -> "스캐너 (v1)" to "폰과 GATT 연결해 OOB 정보 수신 — 폰 앱은 '광고(GATT)' 모드"
                 BleMode.BEACON -> "비컨 관찰" to "폰 광고를 수신만 (연결 없음) — 폰 앱은 '비컨' 모드"
-                BleMode.ADVERTISE -> "광고 송출" to "콘솔이 보드 정보를 광고 — 준비 중 (사양 확정 대기)"
+                BleMode.ADVERTISE -> "광고 송출" to "보드 정보를 광고 + 폰 비컨 관찰 병행 — 폰 앱은 '스캐너' 모드"
             }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = enabled) { onChange(option) }
+                    .clickable { onChange(option) }
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -212,11 +209,7 @@ private fun BleModeChoice(selected: BleMode, onChange: (BleMode) -> Unit) {
                     modifier = Modifier.padding(end = 8.dp),
                 )
                 Column {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (enabled) TextPrimary else TextDim,
-                    )
+                    Text(label, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
                     Text(desc, style = MaterialTheme.typography.bodySmall, color = TextDim)
                 }
             }

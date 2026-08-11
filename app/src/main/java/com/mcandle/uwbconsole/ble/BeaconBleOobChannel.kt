@@ -3,6 +3,9 @@ package com.mcandle.uwbconsole.ble
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -23,10 +26,10 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 
-// spec 008 T201 — 커넥션리스 관찰 구현체 (사양서 v0.3 모드 2·3의 콘솔 측).
-// (A) 규칙: scan()=관찰 시작, connect()=즉시 BLE_CONN(광고 수신 확정의 재매핑, §6-1),
-// readOob()=마지막 수신 광고 재방출 — ViewModel·UI 는 v1 과 같은 3단계 API 만 본다 (P5).
-// ADVERTISE 송출(T202)은 사양서 §2-1 확정 대기 — 그때까지 관찰만 동작하고 시작 시 로그로 알린다.
+// spec 008 T201/T202 — 커넥션리스 구현체 (사양서 v0.4 모드 2·3의 콘솔 측).
+// (A) 규칙: scan()=관찰 시작(ADVERTISE 는 송출도 함께), connect()=즉시 BLE_CONN(광고 수신
+// 확정의 재매핑, §6-1), readOob()=마지막 수신 광고 재방출 — ViewModel·UI 는 v1 과 같은
+// 3단계 API 만 본다 (P5). ADVERTISE = 송출+관찰 병행 (§2-1, 2026-08-12 확정).
 
 private const val FLOW_BUFFER = 64
 
@@ -41,8 +44,7 @@ private const val FLOW_BUFFER = 64
 class BeaconBleOobChannel(
     context: Context,
     private val mode: BleMode,
-    @Suppress("unused") // T202(ADVERTISE 송출)에서 사용 — 보드 MAC + SessionID 7B
-    private val advertisePayload: ByteArray? = null,
+    private val advertisePayload: ByteArray? = null, // ADVERTISE 송출용 — 보드 MAC + SessionID 7B (§4 모드 3)
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis,
 ) : BleOobChannel {
@@ -81,7 +83,11 @@ class BeaconBleOobChannel(
     @Volatile
     private var selected: OobPeripheral? = null // connect() 로 확정된 기기 — "연결" 의 재매핑
 
+    @Volatile
+    private var advertising = false
+
     private val serviceDataUuid = ParcelUuid(UUID.fromString(SERVICE_UUID))
+    private val advInfoUuid = ParcelUuid(UUID.fromString(ADV_INFO_UUID))
 
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -104,9 +110,7 @@ class BeaconBleOobChannel(
             _scanResults.tryEmit(emptyList())
             return
         }
-        if (mode == BleMode.ADVERTISE) {
-            _logs.tryEmit("$OOB_LOG_PREFIX ADVERTISE 송출은 사양서 §2-1 확정 대기(T202) — 관찰만 시작합니다")
-        }
+        if (mode == BleMode.ADVERTISE) startAdvertise() // §2-1 병행: 송출 + 관찰 동시
         synchronized(lock) {
             found.clear()
             payloads.clear()
@@ -170,6 +174,7 @@ class BeaconBleOobChannel(
         observeTimeoutJob?.cancel()
         observeTimeoutJob = null
         stopObserve()
+        stopAdvertise()
         if (selected != null) {
             selected = null
             _logs.tryEmit("$OOB_LOG_PREFIX 관찰 종료")
@@ -182,6 +187,67 @@ class BeaconBleOobChannel(
     }
 
     override fun isConnected(): Boolean = selected != null
+
+    // --- 내부: 송출 (ADVERTISE — T202, §2-1 병행) ---
+
+    private val advertiseCallback = object : AdvertiseCallback() {
+        override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
+            _logs.tryEmit("$OOB_LOG_PREFIX ADV_INFO 광고 송출 시작 (보드 정보 ${advertisePayload?.size ?: 0}B)")
+        }
+
+        override fun onStartFailure(errorCode: Int) {
+            advertising = false
+            // 일부 칩셋은 송출+관찰 동시 동작에 제약 (plan R2) — 관찰·수동 폴백은 계속 유효 (§7-14)
+            _logs.tryEmit(
+                "$OOB_LOG_PREFIX 광고 송출 실패 (code=$errorCode) — " +
+                    "폰이 콘솔을 발견할 수 없습니다. 폰에서 보드 정보를 수동 입력하세요",
+            )
+        }
+    }
+
+    /** ADV_INFO(`5F1D0003`) 송출 시작 — 실패해도 관찰은 계속된다 (P8). */
+    private fun startAdvertise() {
+        val payload = advertisePayload
+        if (payload == null) {
+            _logs.tryEmit("$OOB_LOG_PREFIX 송출 payload 미지정 — 관찰만 동작합니다")
+            return
+        }
+        val advertiser = adapter?.bluetoothLeAdvertiser
+        if (advertiser == null) {
+            _logs.tryEmit("$OOB_LOG_PREFIX 이 기기는 BLE 광고 미지원 — 관찰만 동작합니다")
+            return
+        }
+        // 사양서 §5-3: BALANCED(절전 스로틀 회피), connectable=false(커넥션리스 명시), 무제한
+        val settings = AdvertiseSettings.Builder()
+            .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_BALANCED)
+            .setConnectable(false)
+            .setTimeout(0)
+            .build()
+        // §5-1: Service UUID 목록 없이 Service Data 만 (Flags 3B + 25B = 28B ≤ 31B). 이름은 스캔 응답에.
+        val data = AdvertiseData.Builder()
+            .setIncludeDeviceName(false)
+            .addServiceData(advInfoUuid, payload)
+            .build()
+        val scanResponse = AdvertiseData.Builder()
+            .setIncludeDeviceName(true)
+            .build()
+        try {
+            advertiser.startAdvertising(settings, data, scanResponse, advertiseCallback)
+            advertising = true
+        } catch (e: SecurityException) {
+            _logs.tryEmit("$OOB_LOG_PREFIX 광고 송출 실패: BLUETOOTH_ADVERTISE 권한 없음 — ${e.message}")
+        }
+    }
+
+    private fun stopAdvertise() {
+        if (!advertising) return
+        advertising = false
+        try {
+            adapter?.bluetoothLeAdvertiser?.stopAdvertising(advertiseCallback)
+        } catch (_: SecurityException) {
+            // 권한 회수 등 — 이미 송출 불가 상태 (P8)
+        }
+    }
 
     // --- 내부 ---
 
