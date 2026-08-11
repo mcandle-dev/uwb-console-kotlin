@@ -39,4 +39,18 @@ class AppSettingsTest {
         val text = AppSettings(simulateUwb = false, simulateBle = false, uwbTransport = UwbTransport.TEXT_CLI)
         (uci == text) shouldBe false
     }
+
+    @Test
+    @DisplayName("BLE 모드 기본값은 SCANNER — 검증된 v1 경로가 회귀 기준 (008, 사양서 v0.3 §2)")
+    fun defaultBleModeIsScanner() {
+        AppSettings(simulateUwb = false, simulateBle = false).bleMode shouldBe BleMode.SCANNER
+    }
+
+    @Test
+    @DisplayName("BLE 모드는 조합 비교에 포함된다 — 모드 변경 저장 시 채널이 재생성돼야 한다 (008)")
+    fun bleModeIsPartOfEquality() {
+        val scanner = AppSettings(simulateUwb = true, simulateBle = true, bleMode = BleMode.SCANNER)
+        val beacon = AppSettings(simulateUwb = true, simulateBle = true, bleMode = BleMode.BEACON)
+        (scanner == beacon) shouldBe false
+    }
 }

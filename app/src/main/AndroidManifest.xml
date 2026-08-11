@@ -10,6 +10,8 @@
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- ADVERTISE 모드(008 — 콘솔이 광고 송출) 전용. 런타임 요청은 모드 선택 시점에 (T202) -->
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
 
     <application
         android:allowBackup="false"

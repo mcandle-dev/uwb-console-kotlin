@@ -1,5 +1,6 @@
 package com.mcandle.uwbconsole.ble
 
+import com.mcandle.uwbconsole.BleMode
 import com.mcandle.uwbconsole.parser.DeviceEvent
 import com.mcandle.uwbconsole.parser.SessionState
 import io.kotest.matchers.booleans.shouldBeFalse
@@ -35,9 +36,11 @@ class SimulatorBleOobChannelTest {
     private fun TestScope.newChannel(
         addresses: List<String>? = null,
         failMode: String? = null,
+        mode: BleMode = BleMode.SCANNER,
     ) = SimulatorBleOobChannel(
         addresses = addresses,
         failMode = failMode,
+        mode = mode,
         delayMs = TEST_DELAY_MS,
         dispatcher = StandardTestDispatcher(testScheduler),
         random = Random(7),
@@ -95,6 +98,80 @@ class SimulatorBleOobChannelTest {
         advanceTimeBy(TEST_DELAY_MS * 2); runCurrent()
         c.scans.single().map { it.deviceId } shouldBe listOf("SIM-OOB-0", "SIM-OOB-1", "SIM-OOB-2")
         ch.disconnect()
+    }
+
+    // 008 T104 — 커넥션리스 모드(BEACON/ADVERTISE)의 (A) 규칙 재현 검증
+    @Nested
+    inner class ConnectionlessModes {
+
+        /** BEACON: 이벤트 순서는 v1 과 동일하되 connect/readOob 는 지연 없이 즉시다. */
+        @Test
+        fun beacon_flow_is_immediate_after_scan() = runTest {
+            val ch = newChannel(mode = BleMode.BEACON)
+            val c = collectAll(ch)
+
+            ch.scan()
+            advanceTimeBy(TEST_DELAY_MS * 2); runCurrent()
+            val p = c.scans.single().single()
+
+            // 시간 전진 없이 runCurrent 만 — 즉시 처리 증명 ((A): connect = BLE_CONN 재매핑)
+            ch.connect(p)
+            runCurrent()
+            ch.isConnected().shouldBeTrue()
+
+            ch.readOob()
+            runCurrent()
+
+            c.events.map { it.state } shouldBe listOf(
+                SessionState.BLE_ADV,
+                SessionState.BLE_CONN,
+                SessionState.OOB_DONE,
+            )
+            val info = c.infos.single()
+            info.kind shouldBe OobParseKind.OK
+            info.info!!.uwbAddress shouldBe "5F:DD"
+            info.info!!.sessionId shouldBe SIM_DEFAULT_SESSION_ID
+            ch.disconnect()
+        }
+
+        /** ADVERTISE: 관찰 동작은 BEACON 과 동일 (송출은 T202 — §2-1 확정 대기). */
+        @Test
+        fun advertise_mode_observe_behaves_like_beacon() = runTest {
+            val ch = newChannel(mode = BleMode.ADVERTISE)
+            val c = collectAll(ch)
+            ch.scan()
+            advanceTimeBy(TEST_DELAY_MS * 2); runCurrent()
+            ch.connect(c.scans.single().single())
+            runCurrent()
+            ch.readOob()
+            runCurrent()
+            c.events.map { it.state } shouldBe listOf(
+                SessionState.BLE_ADV,
+                SessionState.BLE_CONN,
+                SessionState.OOB_DONE,
+            )
+            ch.disconnect()
+        }
+
+        /** 커넥션리스에서도 OOB_PARSE 실패 시나리오(§7-13)가 재현된다. */
+        @Test
+        fun beacon_parse_fail_emits_invalid_and_err() = runTest {
+            val ch = newChannel(mode = BleMode.BEACON)
+            val c = collectAll(ch)
+            ch.scan()
+            advanceTimeBy(TEST_DELAY_MS * 2); runCurrent()
+            ch.connect(c.scans.single().single())
+            runCurrent()
+
+            ch.failMode = REASON_OOB_PARSE
+            ch.readOob()
+            runCurrent()
+
+            c.infos.single().kind shouldBe OobParseKind.INVALID
+            c.events.last().state shouldBe SessionState.ERR
+            c.events.last().reason shouldBe REASON_OOB_PARSE
+            ch.disconnect()
+        }
     }
 
     @Nested

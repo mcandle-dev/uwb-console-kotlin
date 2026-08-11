@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.mcandle.uwbconsole.AppSettings
+import com.mcandle.uwbconsole.BleMode
 import com.mcandle.uwbconsole.UwbTransport
 import com.mcandle.uwbconsole.ui.theme.AccentRadar
 import com.mcandle.uwbconsole.ui.theme.AccentWarn
@@ -45,7 +46,13 @@ fun SettingsDialog(
     var simUwb by remember(current) { mutableStateOf(current.simulateUwb) }
     var simBle by remember(current) { mutableStateOf(current.simulateBle) }
     var transport by remember(current) { mutableStateOf(current.uwbTransport) }
-    val edited = AppSettings(simulateUwb = simUwb, simulateBle = simBle, uwbTransport = transport)
+    var bleMode by remember(current) { mutableStateOf(current.bleMode) }
+    val edited = AppSettings(
+        simulateUwb = simUwb,
+        simulateBle = simBle,
+        uwbTransport = transport,
+        bleMode = bleMode,
+    )
 
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -76,10 +83,12 @@ fun SettingsDialog(
             SettingToggle(
                 title = "BLE (OOB)",
                 simDesc = "SimulatorBleOobChannel — 폰 없이 OOB 흐름 재현",
-                realDesc = "실물 폰(Controlee)과 GATT 연결해 OOB_INFO 수신",
+                realDesc = "실물 폰(Controlee)과 OOB 정보 교환",
                 simulate = simBle,
                 onChange = { simBle = it },
             )
+            // 시뮬/실물과 직교 — 시뮬에서도 3모드 각각 재현한다 (008 D5)
+            BleModeChoice(selected = bleMode, onChange = { bleMode = it })
 
             ModeSummary(edited)
 
@@ -167,6 +176,47 @@ private fun TransportChoice(selected: UwbTransport, onChange: (UwbTransport) -> 
                 )
                 Column {
                     Text(label, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+                    Text(desc, style = MaterialTheme.typography.bodySmall, color = TextDim)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * BLE OOB 교환 모드 선택 (008 T301) — 폰 앱의 모드와 짝이어야 동작한다 (사양서 v0.3 §2).
+ *
+ * ADVERTISE 는 사양서 §2-1 확정 대기(T202) — 확정 전까지 선택 불가로 노출만 한다.
+ */
+@Composable
+private fun BleModeChoice(selected: BleMode, onChange: (BleMode) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 8.dp)) {
+        Text("OOB 교환 방식", style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+        BleMode.entries.forEach { option ->
+            val enabled = option != BleMode.ADVERTISE
+            val (label, desc) = when (option) {
+                BleMode.SCANNER -> "스캐너 (기본)" to "폰과 GATT 연결해 OOB 정보 수신 — 폰 앱은 '광고(GATT)' 모드"
+                BleMode.BEACON -> "비컨 관찰" to "폰 광고를 수신만 (연결 없음) — 폰 앱은 '비컨' 모드"
+                BleMode.ADVERTISE -> "광고 송출" to "콘솔이 보드 정보를 광고 — 준비 중 (사양 확정 대기)"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = enabled) { onChange(option) }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (option == selected) "●" else "○",
+                    color = if (option == selected) AccentRadar else TextDim,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+                Column {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (enabled) TextPrimary else TextDim,
+                    )
                     Text(desc, style = MaterialTheme.typography.bodySmall, color = TextDim)
                 }
             }

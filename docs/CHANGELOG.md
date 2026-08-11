@@ -20,6 +20,17 @@
   축소하면서 `UciParamsTest` 스냅샷을 갱신하지 않아 `testSimDebugUnitTest` 가 실패하던 것을
   검증된 22개 구성으로 동기화. 142/142 green. (007 후속)
 
+### 추가
+- **BLE OOB 3모드 — 콘솔 측 구현** (008 T100~T301). 설정에 "OOB 교환 방식" 선택 신설:
+  스캐너(v1 GATT, 기본값)·비컨 관찰(커넥션리스 수신)·광고 송출(준비 중 — 사양 §2-1 확정 대기).
+  - `BeaconBleOobChannel` 신설 — 폰 광고의 Service Data 에서 OOB 정보 수신, 연결 없음.
+    무발견 10초 후 "광고 없음 + 모드 짝 확인" 안내(조용한 실패 금지), 광고 내용 변경(주소
+    재발급) 감지 시 자동 재전달
+  - 시뮬레이터도 3모드 재현 (폰 없이 검증) — 커넥션리스 모드는 connect/read 지연 0
+  - `ViewModel`·나머지 UI·`device/`·`parser/` **0줄 변경** (P5 검증: git diff 게이트 통과)
+  - 검증: `testSimDebugUnitTest` **147/147 green** (신규 5건), ui/ bluetooth import 0건,
+    ble/→device import 0건. 실물 폰과의 E2E 는 `[needs-device]` (사양서 검수 10~14)
+
 ### 문서
 - **Phase 2 착수 — repo 관리 규칙 확정** (`docs/repo_guide.md` 신설). 새 리포 없이 main 단일 trunk,
   버전은 태그 `v<M>.<m>_<UWB역할>_<BLE역할>` 로 고정 (v1 짝: `v1.0_controller_scanner` ↔

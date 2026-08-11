@@ -18,9 +18,15 @@ const val OFFSET_SESSION_ID = 3 // uint32 little-endian
 const val ADDRESS_LEN = 2
 const val SESSION_ID_LEN = 4
 
+// --- 커넥션리스 광고 (사양서 v0.3 §5 — spec 008) ---
+// 방향은 UUID 로 구분한다 (payload 7B v1 은 그대로): 폰 송출 = SERVICE_UUID 재사용,
+// 콘솔 송출(ADVERTISE 모드) = 아래 신규 UUID. 광고 예산 = Flags 3B + ServiceData128 25B = 28B ≤ 31B.
+const val ADV_INFO_UUID = "5f1d0003-9a8b-4c7d-b2e3-6f4a5d8c9b0a"
+
 // --- 타임아웃 (사양서 §7 / 검수 §8) ---
 const val SCAN_TIMEOUT_MS = 10_000L // 1회 스캔 시간
 const val CONNECT_TIMEOUT_MS = 10_000L // GATT 연결 타임아웃 → 초과 시 ERR,REASON:BLE_CONN_FAIL
+const val OBSERVE_TIMEOUT_MS = 10_000L // 관찰(BEACON) 무발견 → "광고 없음 + 모드 짝 확인" 안내 (§7-11)
 
 // ERR 이벤트 REASON 값 (사양서 §7)
 const val REASON_BLE_CONN_FAIL = "BLE_CONN_FAIL"

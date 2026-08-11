@@ -12,7 +12,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import com.mcandle.uwbconsole.ble.OobAdvertiseInfo
 import com.mcandle.uwbconsole.ble.createBleOobChannel
+import com.mcandle.uwbconsole.device.uci.UciParams
 import com.mcandle.uwbconsole.device.LOG_DIR_NAME
 import com.mcandle.uwbconsole.device.LogFileWriter
 import com.mcandle.uwbconsole.device.UsbAutoReconnector
@@ -37,7 +39,7 @@ class MainActivity : ComponentActivity() {
                 ConsoleViewModel(
                     initialSettings = settingsStore.load(),
                     deviceFactory = { s -> createRadarDevice(applicationContext, s) },
-                    bleFactory = { s -> createBleOobChannel(applicationContext, s.simulateBle) },
+                    bleFactory = { s -> createBleOobChannel(applicationContext, s, boardAdvertiseInfo()) },
                     portProvider = { s ->
                         listRadarPorts(applicationContext, s.simulateUwb).firstOrNull()
                     },
@@ -90,6 +92,18 @@ class MainActivity : ComponentActivity() {
         reconnector?.stop()
         super.onDestroy()
     }
+
+    /**
+     * ADVERTISE(콘솔 송출) payload 재료 — 보드 MAC + Session ID (008 D3, T202 에서 사용).
+     * 표시 문자열 순서 = 와이어 LE 순서 (`destMacToUci` 의 역변환 — 반전 함정 주의).
+     */
+    private fun boardAdvertiseInfo() = OobAdvertiseInfo(
+        address = "%02X:%02X".format(
+            UciParams.DEVICE_MAC_ADDRESS and 0xFF,
+            (UciParams.DEVICE_MAC_ADDRESS shr 8) and 0xFF,
+        ),
+        sessionId = UciParams.SESSION_ID,
+    )
 
     private fun requestBlePermissionsIfNeeded() {
         val needed = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)

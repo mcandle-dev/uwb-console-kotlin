@@ -1,5 +1,6 @@
 package com.mcandle.uwbconsole.ble
 
+import com.mcandle.uwbconsole.BleMode
 import com.mcandle.uwbconsole.parser.DeviceEvent
 import com.mcandle.uwbconsole.parser.SessionState
 import kotlin.random.Random
@@ -39,11 +40,15 @@ class SimulatorBleOobChannel(
     addresses: List<String>? = null,
     var sessionId: Long = SIM_DEFAULT_SESSION_ID,
     var failMode: String? = null, // REASON_BLE_CONN_FAIL | REASON_OOB_PARSE
+    // 커넥션리스 모드(BEACON/ADVERTISE)는 connect/readOob 가 지연 없이 즉시 처리된다 (008 D4 — (A) 규칙 재현)
+    private val mode: BleMode = BleMode.SCANNER,
     delayMs: Long? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val random: Random = Random.Default,
     private val now: () -> Long = System::currentTimeMillis,
 ) : BleOobChannel {
+
+    private val connectionless = mode != BleMode.SCANNER
 
     private val addresses = (addresses ?: SIM_DEFAULT_ADDRESSES).toMutableList()
     private val scanDelay = delayMs ?: SIM_SCAN_DELAY_MS
@@ -76,13 +81,27 @@ class SimulatorBleOobChannel(
     private var connected: OobPeripheral? = null
 
     override fun scan() {
-        _logs.tryEmit("$OOB_LOG_PREFIX 스캔 시작 (시뮬레이터)")
+        if (connectionless) {
+            _logs.tryEmit("$OOB_LOG_PREFIX 광고 관찰 시작 (시뮬레이터, ${mode.name})")
+            if (mode == BleMode.ADVERTISE) {
+                // T202(§2-1 확정) 전까지 송출은 로그로만 재현 — 관찰 동작은 BEACON 과 동일
+                _logs.tryEmit("$OOB_LOG_PREFIX 광고 송출 시뮬레이션 (ADV_INFO $ADV_INFO_UUID)")
+            }
+        } else {
+            _logs.tryEmit("$OOB_LOG_PREFIX 스캔 시작 (시뮬레이터)")
+        }
         schedule(scanDelay) { finishScan() }
     }
 
     override fun connect(peripheral: OobPeripheral) {
         if (connected != null) {
             _logs.tryEmit("$OOB_LOG_PREFIX 이미 연결됨 — connect 무시")
+            return
+        }
+        if (connectionless) {
+            // (A) 규칙: 연결이 없다 — 광고 수신 확정을 BLE_CONN 으로 재매핑, 지연 0 (사양서 §6-1)
+            _logs.tryEmit("$OOB_LOG_PREFIX 광고 수신 확정: ${peripheral.deviceId} (연결 없음)")
+            finishConnect(peripheral)
             return
         }
         _logs.tryEmit("$OOB_LOG_PREFIX 연결 시도: ${peripheral.deviceId}")
@@ -92,6 +111,11 @@ class SimulatorBleOobChannel(
     override fun readOob() {
         if (connected == null) {
             _logs.tryEmit("$OOB_LOG_PREFIX 미연결 상태 — readOob 무시")
+            return
+        }
+        if (connectionless) {
+            // (A) 규칙: 마지막 수신 광고 재방출 — GATT Read 왕복이 없다, 지연 0
+            finishRead()
             return
         }
         schedule(readDelay) { finishRead() }
