@@ -103,11 +103,15 @@ class UciParamsTest {
     }
 
     @Test
-    @DisplayName("unicast 파라미터 목록 전체 스냅샷 — 순서·값·길이가 원본과 일치")
+    @DisplayName("unicast 파라미터 목록 전체 스냅샷 — 2026-08-10 실기기 호환 축소본과 일치")
     fun unicastAppConfigSnapshot() {
+        // 원본(Python)은 26개였으나 2026-08-10 실기기 확인(007 T603~T608 [pass])에서
+        // 특정 펌웨어의 0x32 SYNTAX_ERR·100B 페이로드 제한 때문에 4개를 제거해 22개가 됐다
+        // (UWB_INITIATION_TIME, MAX_NUMBER_OF_MEASUREMENTS, HOPPING_MODE, BLOCK_STRIDE_LENGTH).
+        // buildAppConfigs() 의 주석·docs/CHANGELOG.md 2026-08-10 절이 근거다.
         val configs = buildAppConfigs(listOf(destMacToUci("5F:DD")))
-        configs.size shouldBe 26
-        // 순서 (원본 build_app_configs 와 동일)
+        configs.size shouldBe 22
+        // 순서 (축소본 build_app_configs 와 동일)
         configs.map { it.id } shouldContainExactly listOf(
             AppConfigId.DEVICE_TYPE,
             AppConfigId.DEVICE_ROLE,
@@ -122,23 +126,19 @@ class UciParamsTest {
             AppConfigId.VENDOR_ID,
             AppConfigId.STATIC_STS_IV,
             AppConfigId.AOA_RESULT_REQ,
-            AppConfigId.UWB_INITIATION_TIME,
             AppConfigId.PREAMBLE_CODE_INDEX,
             AppConfigId.SFD_ID,
             AppConfigId.SLOT_DURATION,
             AppConfigId.RANGING_INTERVAL,
             AppConfigId.SLOTS_PER_RR,
-            AppConfigId.MAX_NUMBER_OF_MEASUREMENTS,
-            AppConfigId.HOPPING_MODE,
             AppConfigId.RSSI_REPORTING,
-            AppConfigId.BLOCK_STRIDE_LENGTH,
             AppConfigId.NUMBER_OF_CONTROLEES,
             AppConfigId.DST_MAC_ADDRESS,
             AppConfigId.STS_LENGTH,
         )
         // 전체 바이트 스냅샷 — 값 하나라도 바뀌면 여기서 잡힌다
         encodeAppConfigs(configs).toHex() shouldBe (
-            "1a" + // 26개
+            "16" + // 22개
                 "000101" + // DeviceType=1 (controller)
                 "110101" + // DeviceRole=1 (initiator)
                 "030100" + // MultiNodeMode=0 (unicast)
@@ -152,16 +152,12 @@ class UciParamsTest {
                 "2702 0807" + // VendorId 0x0708 → 08 07
                 "2806 010203040506" + // StaticStsIv → 01..06
                 "0d0101" + // AoaResultReq=1
-                "2b08 0000000000000000" + // UwbInitiationTime=0
                 "140109" + // PreambleCodeIndex=9
                 "150102" + // SfdId=2
                 "0802 6009" + // SlotDuration=2400 RSTU
                 "0904 78000000" + // RangingInterval=120ms
                 "1b0106" + // SlotsPerRr=6
-                "320100" + // MaxNumberOfMeasurements=0
-                "2c0101" + // HoppingMode=1
                 "130101" + // RssiReporting=1
-                "2d0100" + // BlockStrideLength=0
                 "050101" + // NumberOfControlees=1
                 "0702 5fdd" + // DstMacAddress = 5F DD
                 "350101" // StsLength=1

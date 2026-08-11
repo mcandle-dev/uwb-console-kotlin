@@ -126,3 +126,8 @@ Phase 4 로 넘어간다 (실기기 없이 검증 가능한 범위를 최대한 
   (2) `UciClientTest` 가 `= runBlocking {}` 형태라 값을 반환해 JUnit5 가 5건 중 2건을 건너뛰던 문제 →
       블록 본문으로 교정, 모든 조건 대기에 상한 부여
 - 2026-08-10 UciClient TX/RX �� �α� �߰�. `SESSION_INIT` / `SET_APP_CONFIG` / `RANGE_START` �� payload hex �� response hex �� ���⵵�� �����߰�, �α� ���� ���� �׽�Ʈ�� �߰���. �׽�Ʈ�� �̽���(`JAVA_HOME` �̼���).
+- 2026-08-11 PR #1(e157b43) 후속 정합: buildAppConfigs 26→22 축소(실기기 [pass], 0x32
+  SYNTAX_ERR·100B 제한 대응)가 UciParamsTest 스냅샷에 반영되지 않아 main 이 red 였음 →
+  스냅샷을 검증된 22개 구성으로 갱신 (제거 4종: UWB_INITIATION_TIME, MAX_NUMBER_OF_MEASUREMENTS,
+  HOPPING_MODE, BLOCK_STRIDE_LENGTH). 142/142 green 복구. P15 관점: 약화가 아니라 코드 변경의
+  누락된 테스트 동기화 — 근거는 CHANGELOG 2026-08-10 절 + buildAppConfigs 주석.
