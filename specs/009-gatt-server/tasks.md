@@ -10,7 +10,8 @@ plan.md 의 결정(D1~D6)을 실행 순서로 쪼갠 것. 상태는 maker 가 `[
 - [x] T002 폰 리포 사본 배치 + 회신 handoff 전달 —
       `D:\dev\uwb_controlee_app\docs\oob\…사양서.md` (v0.5) +
       `docs\handoff\HANDOFF_모드4_v05_확정_회신.md` (§5 회신 4항목). 폰 spec 002 T001 해제
-- [ ] T003 `[human]` 양 리포 커밋 + 회신 handoff §4 에 커밋 SHA 기입 (P5 동시 커밋)
+- [x] T003 양 리포 커밋 완료 (사람 지시, 2026-08-12) — 콘솔 `f6598d7` / 폰 `a3c0d17`
+      (feature/001-ble-3mode). 회신 handoff §4 에 SHA 기입 완료
 
 ## Phase 1 — 상수·모델·시뮬레이터 (JVM 검증 구간)
 
