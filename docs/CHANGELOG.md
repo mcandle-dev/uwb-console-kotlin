@@ -22,6 +22,13 @@
   ADVERTISE 선택 시 광고 권한 자동 요청. (008 T202, 근거: docs/handoff/HANDOFF_T002)
 
 ### 문서
+- **BLE OOB 사양서 v0.5 — 모드 4 (GATT 역방향) 신설** — iOS 지원 확정(G0)에 따라 폰이
+  아무것도 송출하지 않는 유일한 자동 경로를 계약화. 콘솔=GATT 서버(`5F1D0003` 서비스 +
+  BOARD_INFO `5F1D0004` Read / PHONE_INFO `5F1D0005` Write Without Response) +
+  connectable 광고(UUID 목록 21B), 폰=central. 모드 3 과 대체 관계(동시 운용 안 함),
+  §10 iOS 적합성 절 신설, 모드 1~3·payload 7B 무변경. 폰 리포 사본 배치 + 회신 handoff
+  전달(폰 spec 002 T001 해제). (009 T001·T002, 근거: 폰 handoff 모드4 개정 요청)
+- **spec 009 신설** — 콘솔 GATT-SERVER 모드 구현 계획 (spec/plan/tasks, 코드는 미착수)
 - **`docs/TODO.md` 를 008 검수 인수인계로 교체** — 이전 007 인수인계는 실기기 검증까지 전부
   해소(git 이력 참조). 실기기 검수 10~14 절차·콘솔 쪽 로그 진단 지도·마무리 절차(태그·pin bump)·
   후속 검토 항목 포함. 폰 리포 `docs/TODO.md`(feature/001-ble-3mode) 와 나란히 펴놓고 합동
