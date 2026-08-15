@@ -46,9 +46,9 @@ plan.md 의 결정(D1~D7)을 실행 순서로 쪼갠 것. 상태는 maker 가 `[
 
 ## Phase 4 — 실기기 (사람)
 
-- [ ] T401 `[needs-device]` 폰 BEACON ↔ 콘솔 BEACON E2E (사양서 검수 10)
-- [ ] T402 `[needs-device]` 콘솔 ADVERTISE ↔ 폰 SCANNER E2E (검수 12) + 광고 31B 확인 (검수 14)
-- [ ] T403 `[needs-device]` SCANNER 회귀 (검수 11) + 짝 불일치 안내 (검수 13)
+- [maker-ready] T401 폰 BEACON ↔ 콘솔 BEACON E2E (사양서 검수 10) — 통과 보고 2026-08-15
+- [maker-ready] T402 콘솔 ADVERTISE ↔ 폰 SCANNER E2E (검수 12) + 광고 31B 확인 (검수 14) — 통과 보고 2026-08-15 (콘솔 광고 실측은 8-12 기존 기록과 합쳐 완결)
+- [maker-ready] T403 SCANNER 회귀 (검수 11, 2026-08-13) + 짝 불일치 안내 (검수 13, 2026-08-15) — 통과 보고
 - [ ] T404 `[human]` 완료 시 pin bump + 짝 태그 `v2.0_controller_beacon`/`v2.0_controlee_scanner` (repo_guide §6)
 
 ## 기록
@@ -66,3 +66,11 @@ plan.md 의 결정(D1~D7)을 실행 순서로 쪼갠 것. 상태는 maker 가 `[
 - 2026-08-12 검수 14 부분 [pass] — nRF Connect 실측(사람): 콘솔(Galaxy Note20 5G) ADVERTISE
   광고 수신 확인. raw `18 21 <5F1D0003 LE> 01 0000 2A000000` + 스캔응답 이름. UUID·payload 7B·
   session LE 모두 계약 일치, 본 광고 25B ≤ 31B (Flags 생략, 여유 6B). 폰 비컨(5F1D0001) 캡처는 잔여.
+- 2026-08-15 T401~T403 통과 보고 (사용자 실물 검수, 폰 세션 handoff 경유 —
+  `docs/handoff/HANDOFF_검수10-14_결과통보.md`): **사양서 §8 검수 10~14 전 항목 통과.**
+  검수 11(8-13)·검수 10/12/13/14 폰 광고 실측(8-15). §2-1 병행안이 검수 12 로 실물 검증됨.
+  `[pass]` 판정은 checker 세션 몫. 운영 주의점 2건 — ① v1 폰 앱이 백그라운드에 살아 있으면
+  콘솔이 옛 앱에 붙는다(테스트 전 강제종료/삭제), ② 관찰 창 10초라 발견 확인은
+  "폰 광고 중 → 콘솔 [OOB]" 순서가 확실 — docs/TODO.md 에 반영. 폰 검수 기준 커밋 `1fb44f0`.
+  잔여: checker 판정 → 폰 main 머지 SHA 로 pin bump + 짝 태그 (T404).
+  (handoff §3-4 의 "v0.5 회신 대기" 리마인드는 이미 해소 — 8-12 회신 완료, 폰 `a3c0d17`)
