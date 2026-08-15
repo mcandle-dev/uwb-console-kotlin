@@ -53,4 +53,14 @@ class AppSettingsTest {
         val beacon = AppSettings(simulateUwb = true, simulateBle = true, bleMode = BleMode.BEACON)
         (scanner == beacon) shouldBe false
     }
+
+    @Test
+    @DisplayName("모드 4 (GATT_SERVER) 는 4번째 선택지다 — 이름 영속화가 왕복된다 (009, 사양서 v0.5 §2)")
+    fun gattServerModeRoundTripsByName() {
+        // SettingsStore 는 enum name 문자열로 저장한다 — name 왕복이 영속화 안전성의 근거
+        BleMode.entries.size shouldBe 4
+        BleMode.valueOf(BleMode.GATT_SERVER.name) shouldBe BleMode.GATT_SERVER
+        val gatt = AppSettings(simulateUwb = true, simulateBle = true, bleMode = BleMode.GATT_SERVER)
+        (gatt == AppSettings(simulateUwb = true, simulateBle = true)) shouldBe false
+    }
 }

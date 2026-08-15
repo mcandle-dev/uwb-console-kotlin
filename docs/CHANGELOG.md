@@ -15,6 +15,17 @@
 
 ## 2026-08-15
 
+### 추가
+- **모드 4 "자동 연결 대기" (GATT 역방향) 구현** — 콘솔이 connectable 광고(128-bit UUID
+  목록)로 폰을 부르고 GATT 서버(BOARD_INFO Read / PHONE_INFO Write)로 정보를 교환하는
+  4번째 OOB 방식. iPhone 을 지원하는 유일한 자동 경로 (사양서 v0.5). 설정에서 선택 가능,
+  선택 시 광고 권한 자동 요청. 폰 연결 후 30초 내 정보 미수신이면 수동 입력 안내(오류 아님),
+  연결이 끊기면 광고 재개. 시뮬레이터도 모드 4 흐름 재현. `testSimDebugUnitTest`
+  152/152 green (기존 147 무수정 + 신규 5). (009 T101~T304, ViewModel·device/·parser/ 0줄 변경)
+- **모드 4 nRF Connect 실측 통과 보고** — 광고에 `5F1D0003` 이 Service UUID 목록으로 표시
+  (계약 §5-4 일치), connectable·Service Data 없음·BOARD_INFO Read·PHONE_INFO Write 반영
+  확인 (검수 16 + 15 전반, 사용자). 잔여는 폰 앱 완성 후 합동 E2E (검수 15 후반·17·18). (009 T401)
+
 ### 문서
 - **실기기 검수 10~14 전 항목 통과 보고 반영** — 폰 세션 handoff
   (`docs/handoff/HANDOFF_검수10-14_결과통보.md`, 폰 기준 커밋 `1fb44f0`) 수령.

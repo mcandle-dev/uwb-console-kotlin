@@ -48,7 +48,8 @@ class SimulatorBleOobChannel(
     private val now: () -> Long = System::currentTimeMillis,
 ) : BleOobChannel {
 
-    private val connectionless = mode != BleMode.SCANNER
+    private val connectionless = mode == BleMode.BEACON || mode == BleMode.ADVERTISE
+    private val gattServer = mode == BleMode.GATT_SERVER // 모드 4 — 폰이 걸어오는 연결을 재현 (009 D4)
 
     private val addresses = (addresses ?: SIM_DEFAULT_ADDRESSES).toMutableList()
     private val scanDelay = delayMs ?: SIM_SCAN_DELAY_MS
@@ -81,6 +82,14 @@ class SimulatorBleOobChannel(
     private var connected: OobPeripheral? = null
 
     override fun scan() {
+        if (gattServer) {
+            // 모드 4 (사양서 v0.5 §6): 서버 기동 + 광고 시작 = BLE_ADV (§6-1 — 송출자 관점).
+            // 이후 가짜 폰이 연결 → BOARD_INFO Read → PHONE_INFO Write 순으로 걸어온다.
+            _logs.tryEmit("$OOB_LOG_PREFIX GATT 서버 기동 + connectable 광고 시작 (시뮬레이터)")
+            emitState(SessionState.BLE_ADV, null)
+            schedule(scanDelay) { simPhoneConnects() }
+            return
+        }
         if (connectionless) {
             _logs.tryEmit("$OOB_LOG_PREFIX 광고 관찰 시작 (시뮬레이터, ${mode.name})")
             if (mode == BleMode.ADVERTISE) {
@@ -98,6 +107,12 @@ class SimulatorBleOobChannel(
             _logs.tryEmit("$OOB_LOG_PREFIX 이미 연결됨 — connect 무시")
             return
         }
+        if (gattServer) {
+            // (A) 규칙: 연결은 폰이 이미 걸어왔다 — 확정만 하고 BLE_CONN 재매핑, 지연 0 (§6-1 모드 4)
+            _logs.tryEmit("$OOB_LOG_PREFIX 폰 연결 확정: ${peripheral.deviceId} (GATT 서버)")
+            finishConnect(peripheral)
+            return
+        }
         if (connectionless) {
             // (A) 규칙: 연결이 없다 — 광고 수신 확정을 BLE_CONN 으로 재매핑, 지연 0 (사양서 §6-1)
             _logs.tryEmit("$OOB_LOG_PREFIX 광고 수신 확정: ${peripheral.deviceId} (연결 없음)")
@@ -113,8 +128,9 @@ class SimulatorBleOobChannel(
             _logs.tryEmit("$OOB_LOG_PREFIX 미연결 상태 — readOob 무시")
             return
         }
-        if (connectionless) {
-            // (A) 규칙: 마지막 수신 광고 재방출 — GATT Read 왕복이 없다, 지연 0
+        if (connectionless || gattServer) {
+            // (A) 규칙: 마지막 수신 payload 재방출 — 콘솔 주도 왕복이 없다, 지연 0
+            // (모드 4 는 폰이 이미 Write 한 PHONE_INFO 를 재방출하는 의미 — §6-1)
             finishRead()
             return
         }
@@ -149,7 +165,34 @@ class SimulatorBleOobChannel(
         deliverPayload(addresses[index])
     }
 
+    /** 모드 4: 폰 쪽 연결 끊김 재현 (§7-17) — 광고 재개 후 폰이 다시 걸어온다. */
+    fun simulatePeerDisconnect() {
+        if (!gattServer) {
+            _logs.tryEmit("$OOB_LOG_PREFIX GATT_SERVER 모드 아님 — 끊김 재현 무시")
+            return
+        }
+        if (connected == null) {
+            _logs.tryEmit("$OOB_LOG_PREFIX 미연결 상태 — 끊김 재현 무시")
+            return
+        }
+        connected = null
+        _logs.tryEmit("$OOB_LOG_PREFIX 폰 연결 끊김 — 광고 재개 (시뮬레이터, §7-17)")
+        _disconnects.tryEmit(DISCONNECT_PEER)
+        schedule(scanDelay) { simPhoneConnects() } // 재발견·재연결 재현
+    }
+
     // --- 내부: 지연 코루틴 (Flow emit 만 — P2) ---
+
+    // 모드 4 체인: 폰 연결 수신 → BOARD_INFO Read 제공 → PHONE_INFO Write 수신(=발견 목록 발행)
+    private fun simPhoneConnects() {
+        _logs.tryEmit("$OOB_LOG_PREFIX 폰 GATT 연결 수신 (시뮬레이터)")
+        schedule(connectDelay) { simPhoneWrites() }
+    }
+
+    private fun simPhoneWrites() {
+        _logs.tryEmit("$OOB_LOG_PREFIX BOARD_INFO Read 제공 → PHONE_INFO Write 수신 (시뮬레이터)")
+        finishScan() // 수신된 폰을 목록으로 발행 — 이후 connect/readOob 는 즉시 처리 ((A) 규칙)
+    }
 
     private fun finishScan() {
         val t = now()
@@ -162,7 +205,8 @@ class SimulatorBleOobChannel(
             )
         }
         _logs.tryEmit("$OOB_LOG_PREFIX 스캔 완료: ${found.size}대 발견")
-        if (found.isNotEmpty()) emitState(SessionState.BLE_ADV, null)
+        // 모드 4 는 BLE_ADV 를 광고 시작 시점에 이미 점등했다 (§6-1 — 중복 발행 금지)
+        if (found.isNotEmpty() && !gattServer) emitState(SessionState.BLE_ADV, null)
         _scanResults.tryEmit(found)
     }
 

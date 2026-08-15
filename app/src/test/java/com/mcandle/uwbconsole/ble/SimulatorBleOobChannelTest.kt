@@ -174,6 +174,104 @@ class SimulatorBleOobChannelTest {
         }
     }
 
+    // 009 T104 — 모드 4 (GATT_SERVER): 콘솔=서버, 폰이 걸어오는 흐름의 (A) 재매핑 검증
+    @Nested
+    inner class GattServerMode {
+
+        /** 모드 4: BLE_ADV 는 광고 시작 즉시(§6-1), 폰의 연결→Write 후 발견 목록이 온다. */
+        @Test
+        fun gatt_server_flow_advertise_then_phone_connects_and_writes() = runTest {
+            val ch = newChannel(mode = BleMode.GATT_SERVER)
+            val c = collectAll(ch)
+
+            ch.scan()
+            runCurrent() // 광고 시작 = BLE_ADV — 시간 전진 없이 즉시 점등돼야 한다
+            c.events.map { it.state } shouldBe listOf(SessionState.BLE_ADV)
+            c.scans.shouldBeEmpty() // 폰이 아직 안 왔다
+
+            advanceTimeBy(TEST_DELAY_MS * 3); runCurrent() // 폰 연결 → Write 체인
+            val p = c.scans.single().single()
+
+            ch.connect(p) // 확정 = BLE_CONN 재매핑, 지연 0
+            runCurrent()
+            ch.isConnected().shouldBeTrue()
+
+            ch.readOob() // 마지막 Write 재방출, 지연 0
+            runCurrent()
+
+            c.events.map { it.state } shouldBe listOf(
+                SessionState.BLE_ADV,
+                SessionState.BLE_CONN,
+                SessionState.OOB_DONE,
+            )
+            val info = c.infos.single()
+            info.kind shouldBe OobParseKind.OK
+            info.info!!.uwbAddress shouldBe "5F:DD" // PHONE_INFO — 폰 주소 의미 (§4 모드 4)
+            info.info!!.sessionId shouldBe SIM_DEFAULT_SESSION_ID
+            ch.disconnect()
+        }
+
+        /** §7-18: Write 파싱 실패 — INVALID + ERR(OOB_PARSE), 폰 통보는 없다 (WoR). */
+        @Test
+        fun gatt_server_parse_fail_emits_invalid_and_err() = runTest {
+            val ch = newChannel(mode = BleMode.GATT_SERVER)
+            val c = collectAll(ch)
+            ch.scan()
+            advanceTimeBy(TEST_DELAY_MS * 3); runCurrent()
+            ch.connect(c.scans.single().single())
+            runCurrent()
+
+            ch.failMode = REASON_OOB_PARSE
+            ch.readOob()
+            runCurrent()
+
+            c.infos.single().kind shouldBe OobParseKind.INVALID
+            c.events.last().state shouldBe SessionState.ERR
+            c.events.last().reason shouldBe REASON_OOB_PARSE
+            ch.disconnect()
+        }
+
+        /** §7-17: 폰 끊김 → DISCONNECT_PEER + 광고 재개 → 재연결로 재발견된다. */
+        @Test
+        fun peer_disconnect_resumes_advertising_and_rediscovers() = runTest {
+            val ch = newChannel(mode = BleMode.GATT_SERVER)
+            val c = collectAll(ch)
+            ch.scan()
+            advanceTimeBy(TEST_DELAY_MS * 3); runCurrent()
+            ch.connect(c.scans.single().single())
+            runCurrent()
+            ch.isConnected().shouldBeTrue()
+
+            ch.simulatePeerDisconnect()
+            runCurrent()
+            ch.isConnected().shouldBeFalse()
+            c.disconnects shouldBe listOf(DISCONNECT_PEER)
+
+            advanceTimeBy(TEST_DELAY_MS * 3); runCurrent() // 재연결 체인
+            c.scans.size shouldBe 2 // 재발견 — 목록이 다시 발행된다
+            ch.disconnect()
+        }
+
+        /** 재발급(재Write) 대응물 — 확정 후 simulateAddressChange 로 새 주소가 재전달된다. */
+        @Test
+        fun rewrite_delivers_new_address_without_extra_done() = runTest {
+            val ch = newChannel(mode = BleMode.GATT_SERVER)
+            val c = collectAll(ch)
+            ch.scan()
+            advanceTimeBy(TEST_DELAY_MS * 3); runCurrent()
+            ch.connect(c.scans.single().single())
+            runCurrent()
+            ch.readOob()
+            runCurrent()
+
+            ch.simulateAddressChange("A1:B2")
+            runCurrent()
+            c.infos.last().info!!.uwbAddress shouldBe "A1:B2"
+            c.events.count { it.state == SessionState.OOB_DONE } shouldBe 1 // OOB_DONE 재발행 없음
+            ch.disconnect()
+        }
+    }
+
     @Nested
     inner class FailModes {
 

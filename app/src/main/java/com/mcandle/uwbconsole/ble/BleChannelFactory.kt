@@ -21,6 +21,11 @@ fun createBleOobChannel(
 ): BleOobChannel = when {
     settings.simulateBle -> SimulatorBleOobChannel(mode = settings.bleMode)
     settings.bleMode == BleMode.SCANNER -> AndroidBleOobChannel(context)
+    settings.bleMode == BleMode.GATT_SERVER -> GattServerBleOobChannel(
+        context = context,
+        // BOARD_INFO(Read) 로 제공할 보드 정보 — ADVERTISE payload 와 동일 재료 (009 D3)
+        boardInfoPayload = advertiseInfo?.let { buildOobInfo(it.address, it.sessionId) },
+    )
     else -> BeaconBleOobChannel(
         context = context,
         mode = settings.bleMode,

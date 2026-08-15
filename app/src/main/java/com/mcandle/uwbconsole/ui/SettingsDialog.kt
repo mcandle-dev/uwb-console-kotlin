@@ -184,7 +184,7 @@ private fun TransportChoice(selected: UwbTransport, onChange: (UwbTransport) -> 
 }
 
 /**
- * BLE OOB 교환 모드 선택 (008 T301/T202) — 폰 앱의 모드와 짝이어야 동작한다 (사양서 v0.4 §2).
+ * BLE OOB 교환 모드 선택 (008 T301/T202, 009 T301) — 폰 앱의 모드와 짝이어야 동작한다 (사양서 v0.5 §2).
  */
 @Composable
 private fun BleModeChoice(selected: BleMode, onChange: (BleMode) -> Unit) {
@@ -195,6 +195,7 @@ private fun BleModeChoice(selected: BleMode, onChange: (BleMode) -> Unit) {
                 BleMode.SCANNER -> "스캐너 (v1)" to "폰과 GATT 연결해 OOB 정보 수신 — 폰 앱은 '광고(GATT)' 모드"
                 BleMode.BEACON -> "비컨 관찰" to "폰 광고를 수신만 (연결 없음) — 폰 앱은 '비컨' 모드"
                 BleMode.ADVERTISE -> "광고 송출" to "보드 정보를 광고 + 폰 비컨 관찰 병행 — 폰 앱은 '스캐너' 모드"
+                BleMode.GATT_SERVER -> "자동 연결 대기" to "광고로 폰을 부르고 폰이 연결해 정보 교환 (iPhone 지원) — 폰 앱은 '자동(모드 4)'"
             }
             Row(
                 modifier = Modifier

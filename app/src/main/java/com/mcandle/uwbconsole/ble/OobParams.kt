@@ -23,10 +23,19 @@ const val SESSION_ID_LEN = 4
 // 콘솔 송출(ADVERTISE 모드) = 아래 신규 UUID. 광고 예산 = Flags 3B + ServiceData128 25B = 28B ≤ 31B.
 const val ADV_INFO_UUID = "5f1d0003-9a8b-4c7d-b2e3-6f4a5d8c9b0a"
 
+// --- 모드 4: GATT 역방향 (사양서 v0.5 §3-1 — spec 009) ---
+// 콘솔이 GATT 서버가 된다. Service 는 ADV_INFO_UUID(콘솔 방향 식별자)를 재사용하되
+// 광고 AD 종류가 다르다: 모드 3=Service Data, 모드 4=128-bit Service UUID 목록 (§5-4).
+const val BOARD_INFO_CHAR_UUID = "5f1d0004-9a8b-4c7d-b2e3-6f4a5d8c9b0a" // Read — 보드 MAC + SID
+const val PHONE_INFO_CHAR_UUID = "5f1d0005-9a8b-4c7d-b2e3-6f4a5d8c9b0a" // Write Without Response — 폰 주소
+
 // --- 타임아웃 (사양서 §7 / 검수 §8) ---
 const val SCAN_TIMEOUT_MS = 10_000L // 1회 스캔 시간
 const val CONNECT_TIMEOUT_MS = 10_000L // GATT 연결 타임아웃 → 초과 시 ERR,REASON:BLE_CONN_FAIL
 const val OBSERVE_TIMEOUT_MS = 10_000L // 관찰(BEACON) 무발견 → "광고 없음 + 모드 짝 확인" 안내 (§7-11)
+// 모드 4: 폰 연결 후 PHONE_INFO Write 미수신 → 수동 폴백 안내 (§7-16). 콜드 웨이크는 폰 FGS
+// 기동+Read 를 포함해 수십 초까지 걸릴 수 있어 스캔류(10s)보다 길게 잡는다 — 초과는 오류가 아니다.
+const val WRITE_TIMEOUT_MS = 30_000L
 
 // ERR 이벤트 REASON 값 (사양서 §7)
 const val REASON_BLE_CONN_FAIL = "BLE_CONN_FAIL"

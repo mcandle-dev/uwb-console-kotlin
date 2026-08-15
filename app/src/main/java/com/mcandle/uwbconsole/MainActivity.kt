@@ -79,10 +79,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         // 실물 OOB 를 고른 순간 BLE 런타임 권한을 확보한다 (미보유 시 스캔이 조용히 실패 — P8)
-        // ADVERTISE 모드는 송출 권한이 추가로 필요하다 (008 T202)
+        // ADVERTISE·GATT_SERVER 모드는 송출 권한이 추가로 필요하다 (008 T202, 009 T202)
         lifecycleScope.launch {
             viewModel.settings.collect { s ->
-                if (!s.simulateBle) requestBlePermissionsIfNeeded(advertise = s.bleMode == BleMode.ADVERTISE)
+                if (!s.simulateBle) {
+                    requestBlePermissionsIfNeeded(
+                        advertise = s.bleMode == BleMode.ADVERTISE || s.bleMode == BleMode.GATT_SERVER,
+                    )
+                }
             }
         }
 

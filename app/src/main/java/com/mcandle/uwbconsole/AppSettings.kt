@@ -19,9 +19,9 @@ private const val KEY_BLE_MODE = "ble_mode"
  * 내보내는 펌웨어용 경로로 남긴다 (constitution P10-a 의 두 갈래).
  */
 /**
- * BLE OOB 교환 모드 — 사양서 v0.3 §2 (spec 008). 폰 앱의 모드와 **짝으로만** 성립한다:
- * SCANNER↔폰 ADVERTISE-GATT / BEACON↔폰 BEACON / ADVERTISE↔폰 SCANNER.
- * 짝이 어긋나면 오류가 아니라 "광고 없음" 으로 끝난다 (§7-11).
+ * BLE OOB 교환 모드 — 사양서 v0.5 §2 (spec 008·009). 폰 앱의 모드와 **짝으로만** 성립한다:
+ * SCANNER↔폰 ADVERTISE-GATT / BEACON↔폰 BEACON / ADVERTISE↔폰 SCANNER /
+ * GATT_SERVER↔폰 GATT-CLIENT. 짝이 어긋나면 오류가 아니라 "광고 없음" 으로 끝난다 (§7-11).
  */
 enum class BleMode {
     /** GATT central — 스캔→연결→OOB_INFO Read (v1 방식, 기본값 = 검증된 회귀 기준). */
@@ -30,8 +30,11 @@ enum class BleMode {
     /** 커넥션리스 관찰 — 폰 광고의 Service Data 에서 OOB_INFO 수신. 연결 없음. */
     BEACON,
 
-    /** 커넥션리스 송출+관찰 병행 — 보드 MAC·Session ID 를 광고하고 폰 비컨을 관찰 (§2-1, Phase 2 목표 모드). */
+    /** 커넥션리스 송출+관찰 병행 — 보드 MAC·Session ID 를 광고하고 폰 비컨을 관찰 (§2-1). */
     ADVERTISE,
+
+    /** GATT 역방향 — 콘솔이 connectable 광고 + GATT 서버, 폰이 연결해 Read/Write (v0.5 모드 4, iOS 대응 — spec 009). */
+    GATT_SERVER,
 }
 
 enum class UwbTransport {
